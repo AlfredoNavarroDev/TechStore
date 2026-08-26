@@ -8,7 +8,8 @@ Proyecto de portafolio — full-stack e-commerce con backend modular, auth, carr
 
 **Backend** (`backend/`)
 - NestJS 11 + TypeORM sobre **Neon Postgres**
-- **Upstash Redis** (REST) — cache de catálogo, guest cart, rate limiting
+- **Redis** (cliente oficial, ej. Redis Cloud) — guest cart, cache de catálogo
+- **Cloudflare R2** — fotos de producto (S3-compatible, URL guardada en Postgres)
 - Auth: JWT + roles, puente con NextAuth para OAuth
 - Stripe (Checkout Sessions + webhooks)
 - API versionada por URI (`/api/v1`)
@@ -35,12 +36,16 @@ TechStore/
 ### `backend/.env`
 ```
 DATABASE_URL=postgresql://user:pass@ep-xxx.neon.tech/techstore?sslmode=require
-UPSTASH_REDIS_REST_URL=
-UPSTASH_REDIS_REST_TOKEN=
+REDIS_URL=redis://default:password@host:port
 JWT_SECRET=
 JWT_EXPIRES_IN=1d
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
+R2_ACCOUNT_ID=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+R2_BUCKET=techstore-products
+R2_PUBLIC_URL=
 CORS_ORIGIN=http://localhost:3000
 PORT=3001
 ```
@@ -68,7 +73,7 @@ npm install
 npm run dev             # http://localhost:3000
 ```
 
-No requiere Docker: Postgres (Neon) y Redis (Upstash) son servicios cloud.
+No requiere Docker: Postgres (Neon), Redis (Redis Cloud) y storage de fotos (Cloudflare R2) son servicios cloud.
 
 ## Deployment
 

@@ -1,0 +1,29 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Cart } from './entities/cart.entity';
+import { CartItem } from './entities/cart-item.entity';
+import { StockHold } from './entities/stock-hold.entity';
+import { ProductVariant } from '../products/entities/product-variant.entity';
+import { ProductEffectiveStockView } from '../products/entities/product-effective-stock.view';
+import { CartService } from './cart.service';
+import { CartController } from './cart.controller';
+import { CheckoutService } from './checkout.service';
+import { CheckoutController } from './checkout.controller';
+import { PaymentsModule } from '../payments/payments.module';
+
+@Module({
+  imports: [
+    TypeOrmModule.forFeature([
+      Cart,
+      CartItem,
+      StockHold,
+      ProductVariant,
+      ProductEffectiveStockView,
+    ]),
+    PaymentsModule,
+  ],
+  controllers: [CartController, CheckoutController],
+  providers: [CartService, CheckoutService],
+  exports: [CartService],
+})
+export class CartModule {}

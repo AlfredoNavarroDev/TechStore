@@ -10,7 +10,9 @@ import { GlobalExceptionFilter } from './common/filters/global-exception.filter'
  * y configura los aspectos transversales del servidor HTTP antes de escuchar.
  */
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // rawBody: true — el webhook de Stripe (payments.controller.ts, T057) necesita
+  // los bytes exactos del body para verificar la firma HMAC, no el JSON ya parseado.
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   // ConfigService ya está validado (ver env.validation.ts), disponible globalmente.
   const config = app.get(ConfigService);
 

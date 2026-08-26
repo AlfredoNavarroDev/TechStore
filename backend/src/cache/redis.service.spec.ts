@@ -1,9 +1,12 @@
 import { ConfigService } from '@nestjs/config';
 import { RedisService } from './redis.service';
 
-jest.mock('@upstash/redis', () => {
+jest.mock('redis', () => {
   return {
-    Redis: jest.fn().mockImplementation(() => ({
+    createClient: jest.fn().mockImplementation(() => ({
+      on: jest.fn(),
+      connect: jest.fn(),
+      quit: jest.fn(),
       get: jest.fn(),
       set: jest.fn(),
       del: jest.fn(),
@@ -19,8 +22,7 @@ describe('RedisService', () => {
     configService = {
       get: jest.fn((key: string) => {
         const values: Record<string, string> = {
-          UPSTASH_REDIS_REST_URL: 'https://example.upstash.io',
-          UPSTASH_REDIS_REST_TOKEN: 'token123',
+          REDIS_URL: 'redis://default:password@localhost:6379',
         };
         return values[key];
       }),
@@ -29,24 +31,35 @@ describe('RedisService', () => {
     service = new RedisService(configService);
   });
 
-  it('get delega en el cliente Redis', async () => {
-    (service.client.get as jest.Mock).mockResolvedValue('cached-value');
+  it('get delega en el cliente Redis y deserializa JSON', async () => {
+    (service.client.get as jest.Mock).mockResolvedValue(
+      JSON.stringify('cached-value'),
+    );
     const result = await service.get('some-key');
     expect(result).toBe('cached-value');
     expect(service.client.get).toHaveBeenCalledWith('some-key');
   });
 
-  it('set sin ttl llama set sin opciones', async () => {
-    await service.set('key', { foo: 'bar' });
-    expect(service.client.set).toHaveBeenCalledWith('key', { foo: 'bar' });
+  it('get retorna null si la key no existe', async () => {
+    (service.client.get as jest.Mock).mockResolvedValue(null);
+    const result = await service.get('missing-key');
+    expect(result).toBeNull();
   });
 
-  it('set con ttl llama set con ex', async () => {
+  it('set sin ttl serializa a JSON y llama set sin opciones', async () => {
+    await service.set('key', { foo: 'bar' });
+    expect(service.client.set).toHaveBeenCalledWith(
+      'key',
+      JSON.stringify({ foo: 'bar' }),
+    );
+  });
+
+  it('set con ttl llama set con EX', async () => {
     await service.set('key', { foo: 'bar' }, 300);
     expect(service.client.set).toHaveBeenCalledWith(
       'key',
-      { foo: 'bar' },
-      { ex: 300 },
+      JSON.stringify({ foo: 'bar' }),
+      { EX: 300 },
     );
   });
 
@@ -57,7 +70,9 @@ describe('RedisService', () => {
 
   describe('getOrSet', () => {
     it('retorna el valor cacheado sin llamar fn si existe', async () => {
-      (service.client.get as jest.Mock).mockResolvedValue('cached');
+      (service.client.get as jest.Mock).mockResolvedValue(
+        JSON.stringify('cached'),
+      );
       const fn = jest.fn().mockResolvedValue('fresh');
 
       const result = await service.getOrSet('key', 60, fn);
@@ -74,9 +89,11 @@ describe('RedisService', () => {
 
       expect(result).toBe('fresh');
       expect(fn).toHaveBeenCalled();
-      expect(service.client.set).toHaveBeenCalledWith('key', 'fresh', {
-        ex: 60,
-      });
+      expect(service.client.set).toHaveBeenCalledWith(
+        'key',
+        JSON.stringify('fresh'),
+        { EX: 60 },
+      );
     });
   });
 });

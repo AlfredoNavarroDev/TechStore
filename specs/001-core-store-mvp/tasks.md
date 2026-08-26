@@ -38,6 +38,9 @@ cada una de forma independiente.
 - [X] T004 [P] Instalar y configurar Vitest + RTL en frontend: `vitest`, `@testing-library/react`, `@testing-library/jest-dom`; crear `frontend/vitest.config.ts` (research.md §1 — la parte de Playwright de esta decisión queda diferida, ver `tasks-playwright-e2e.md`)
 - [X] T005 Configurar bootstrap de `backend/src/main.ts`: `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`), `helmet()`, `enableCors()` restringido a `CORS_ORIGIN`, `app.enableShutdownHooks()` (nestjs-pro §main.ts Bootstrap Checklist)
 - [X] T006 [P] Configurar `ThrottlerModule` global (in-memory, sin Redis) en `backend/src/app.module.ts` (research.md §9)
+- [X] T006A [P] Instalar deps backend: `@aws-sdk/client-s3`, `@aws-sdk/s3-request-presigner` en `backend/package.json` (presigned upload de fotos de producto a Cloudflare R2, plan.md §Primary Dependencies)
+- [X] T006B [P] Agregar `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL` a `backend/src/config/env.validation.ts` y `backend/.env.example`
+- [X] T006C [P] Swap Redis: `@upstash/redis` (REST) → `redis` (cliente oficial, TCP) en `backend/src/cache/redis.service.ts` + `env.validation.ts` (`REDIS_URL`) — amendment de constitución v1.1.0, decisión del usuario de usar Redis Cloud en vez de Upstash
 
 **Checkpoint**: proyecto listo para migraciones y código de dominio
 
@@ -55,7 +58,7 @@ auditoría, entidades base. Ninguna user story empieza antes de que esta fase es
 - [X] T009 [P] Crear entidad `RefreshToken` en `backend/src/auth/entities/refresh-token.entity.ts` (data-model.md §RefreshToken)
 - [X] T010 [P] Crear entidad `PickupLocation` en `backend/src/pickup-locations/entities/pickup-location.entity.ts` (data-model.md §PickupLocation)
 - [X] T011 [P] Crear entidad `AuditLog` en `backend/src/audit/entities/audit-log.entity.ts` (data-model.md §AuditLog)
-- [X] T012 Migración: función `set_updated_at()` + tablas `user`, `refresh_token`, `pickup_location`, `audit_log` + índices `idx_refresh_token_hash` (UNIQUE), `idx_refresh_token_user`, `idx_audit_log_entity`, `idx_audit_log_actor` + `CREATE EXTENSION IF NOT EXISTS pg_trgm;` en `backend/src/database/migrations/` (data-model.md §Índices, plan.md nota pg_trgm) — **archivo escrito, NO ejecutada** (sin `.env`/DB de test todavía a pedido explícito del usuario); correr `npm run migration:run` cuando haya `DATABASE_URL` real
+- [X] T012 Migración: función `set_updated_at()` + tablas `user`, `refresh_token`, `pickup_location`, `audit_log` + índices `idx_refresh_token_hash` (UNIQUE), `idx_refresh_token_user`, `idx_audit_log_entity`, `idx_audit_log_actor` + `CREATE EXTENSION IF NOT EXISTS pg_trgm;` en `backend/src/database/migrations/` (data-model.md §Índices, plan.md nota pg_trgm) — **ejecutada** contra Neon (2026-08-19) vía `npm run migration:run`
 - [X] T013 Implementar hash de contraseña (`bcrypt`) en `backend/src/auth/auth.service.ts` (helper `hashPassword`/`comparePassword`)
 - [X] T014 Implementar `JwtStrategy` (`passport-jwt`, valida `Authorization: Bearer`) en `backend/src/auth/strategies/jwt.strategy.ts` y `JwtAuthGuard` en `backend/src/auth/guards/jwt-auth.guard.ts` (research.md §2)
 - [X] T015 Implementar decorator `@Roles()` y `RolesGuard` (lee `role` del JWT) en `backend/src/common/decorators/roles.decorator.ts` y `backend/src/common/guards/roles.guard.ts` (research.md §5)
@@ -69,7 +72,7 @@ auditoría, entidades base. Ninguna user story empieza antes de que esta fase es
 - [X] T023 Implementar `AuditInterceptor` + decorator `@Audited(entityType)` en `backend/src/audit/audit.interceptor.ts` y `backend/src/audit/audited.decorator.ts` (research.md §14) — corre post-éxito, toma `req.user.id`, calcula diff `from`/`to`
 - [X] T024 [P] Test unitario: `JwtStrategy`/`RolesGuard` en `backend/src/common/guards/roles.guard.spec.ts`
 - [X] T025 [P] Test unitario: mapeo de `QueryFailedError` → excepción de dominio (T018) en `backend/src/common/filters/global-exception.filter.spec.ts`
-- [X] T026 [P] Test e2e: rotación y detección de reuso de refresh token en `backend/test/auth.e2e-spec.ts` — escrito; requiere DB de test real para ejecutar (no corrido aún, sin `.env`)
+- [X] T026 [P] Test e2e: rotación y detección de reuso de refresh token en `backend/test/auth.e2e-spec.ts` — **corrido y pasando** (3/3) contra Neon (2026-08-19); fix aplicado: faltaba `app.enableVersioning(...)` en el setup del test (daba 404 en `/api/v1/*`, no estaba en el `main.ts` real)
 
 **Checkpoint**: login/roles/errores/auditoría funcionando — las user stories pueden empezar
 
@@ -84,21 +87,23 @@ ver detalle de un producto con sus variantes y stock.
 
 ### Tests for User Story 1
 
-- [ ] T027 [P] [US1] Test Supertest `GET /api/v1/products` (filtro categoría + búsqueda) en `backend/test/products.e2e-spec.ts`
-- [ ] T028 [P] [US1] Test Vitest de estado vacío (sin resultados) en `frontend/app/(shop)/__tests__/catalog.test.tsx`
+- [X] T027 [P] [US1] Test Supertest `GET /api/v1/products` (filtro categoría + búsqueda) en `backend/test/products.e2e-spec.ts` — 7/7 pasando contra Neon
+- [X] T028 [P] [US1] Test Vitest de estado vacío (sin resultados) en `frontend/app/(shop)/__tests__/catalog.test.tsx`
 
 ### Implementation for User Story 1
 
-- [ ] T029 [P] [US1] Crear entidad `Category` en `backend/src/categories/entities/category.entity.ts` (data-model.md §Category)
-- [ ] T030 [P] [US1] Crear entidad `Product` en `backend/src/products/entities/product.entity.ts` (data-model.md §Product, incluye `brand`)
-- [ ] T031 [P] [US1] Crear entidad `ProductVariant` en `backend/src/products/entities/product-variant.entity.ts` (data-model.md §ProductVariant)
-- [ ] T032 [US1] Migración: tablas `category`, `product`, `product_variant` + índices `idx_product_category`, `idx_product_brand`, `idx_product_name_trgm` (GIN), `idx_product_variant_product` + `CHECK chk_stock_non_negative` en `backend/src/database/migrations/` (data-model.md §Índices)
-- [ ] T033 [US1] Migración de datos semilla (2+ categorías, 2+ productos con variantes y stock) para cumplir `quickstart.md` prerrequisito 4
-- [ ] T034 [US1] `CategoriesController`/`CategoriesService`: `GET /api/v1/categories` en `backend/src/categories/`
-- [ ] T035 [US1] `ProductsController`/`ProductsService`: `GET /api/v1/products?category=&q=&page=` y `GET /api/v1/products/:id` (precio/stock base, sin promoción/hold aún — se conecta a las views en US2/US7) en `backend/src/products/`
-- [ ] T036 [US1] Página de catálogo con filtro de categoría + búsqueda en `frontend/app/(shop)/page.tsx`
-- [ ] T037 [US1] Página de detalle de producto con selector de variantes en `frontend/app/(shop)/products/[id]/page.tsx`
-- [ ] T038 [US1] Cliente API tipado hacia `/api/v1` en `frontend/lib/api-client.ts`
+- [X] T029 [P] [US1] Crear entidad `Category` en `backend/src/categories/entities/category.entity.ts` (data-model.md §Category)
+- [X] T030 [P] [US1] Crear entidad `Product` en `backend/src/products/entities/product.entity.ts` (data-model.md §Product, incluye `brand`)
+- [X] T031 [P] [US1] Crear entidad `ProductVariant` en `backend/src/products/entities/product-variant.entity.ts` (data-model.md §ProductVariant)
+- [X] T031A [P] [US1] Crear entidad `ProductImage` en `backend/src/products/entities/product-image.entity.ts` (data-model.md §ProductImage)
+- [X] T032 [US1] Migración: tablas `category`, `product`, `product_variant`, `product_image` + índices `idx_product_category`, `idx_product_brand`, `idx_product_name_trgm` (GIN), `idx_product_variant_product`, `idx_product_image_product` + `CHECK chk_stock_non_negative` + FK `ProductImage.productId → Product` `ON DELETE CASCADE` en `backend/src/database/migrations/` (data-model.md §Índices, §Estrategia ON DELETE) — ejecutada contra Neon
+- [X] T033 [US1] Migración de datos semilla (2+ categorías, 2+ productos con variantes y stock) para cumplir `quickstart.md` prerrequisito 4 — ejecutada contra Neon
+- [X] T034 [US1] `CategoriesController`/`CategoriesService`: `GET /api/v1/categories` en `backend/src/categories/`
+- [X] T035 [US1] `ProductsController`/`ProductsService`: `GET /api/v1/products?category=&q=&page=` y `GET /api/v1/products/:id` (precio/stock base + `images` ordenadas por `position`, sin promoción/hold aún — se conecta a las views en US2/US7) en `backend/src/products/`
+- [X] T036 [US1] Página de catálogo con filtro de categoría + búsqueda, thumbnail = `images[0]` (placeholder si la galería está vacía) en `frontend/app/(shop)/page.tsx` — reemplaza el boilerplate de `frontend/app/page.tsx` (borrado, conflictuaba de ruta con el grupo `(shop)`)
+- [X] T037 [US1] Página de detalle de producto con selector de variantes en `frontend/app/(shop)/products/[id]/page.tsx`
+- [X] T037A [P] [US1] Componente de galería de imágenes (thumbnails + imagen grande, placeholder si vacía) en `frontend/app/(shop)/products/[id]/components/image-gallery.tsx`, usado por T037
+- [X] T038 [US1] Cliente API tipado hacia `/api/v1` en `frontend/lib/api-client.ts`
 
 **Checkpoint**: catálogo público funcional e independientemente demostrable
 
@@ -116,31 +121,31 @@ mapa), pagar con tarjeta de prueba, verificar el pedido resultante.
 
 > Escribir y ver fallar antes de implementar
 
-- [ ] T039 [P] [US2] Test Supertest: checkout con stock insuficiente → `InsufficientStockException` (409), en `backend/test/checkout.e2e-spec.ts`
-- [ ] T040 [P] [US2] Test Supertest: checkout con pago fallido → `PaymentFailedException`, carrito intacto (FR-010), en `backend/test/checkout.e2e-spec.ts`
-- [ ] T041 [P] [US2] Test e2e: dos requests concurrentes por la última unidad de stock → solo uno gana (research.md §8, "Nota sobre triggers") en `backend/test/checkout.e2e-spec.ts`
-- [ ] T042 [P] [US2] Test Vitest: formulario de checkout bloquea con carrito vacío, en `frontend/app/(shop)/checkout/__tests__/checkout.test.tsx`
+- [X] T039 [P] [US2] Test Supertest: checkout con stock insuficiente → `InsufficientStockException` (409), en `backend/test/checkout.e2e-spec.ts` — **corrido y pasando** contra Neon (2026-08-20); bug real encontrado y corregido en `checkout.service.ts` (`reserveStock`): `leftJoinAndSelect` con `FOR UPDATE` sobre `variant.product` es rechazado por Postgres ("cannot be applied to the nullable side of an outer join") — cambiado a `innerJoinAndSelect` (product_id es NOT NULL, join equivalente)
+- [X] T040 [P] [US2] Test Supertest: checkout con pago fallido → `PaymentFailedException`, carrito intacto (FR-010), en `backend/test/checkout.e2e-spec.ts` — **corrido y pasando** contra Neon (2026-08-20), `StripeService` mockeado vía `overrideProvider`
+- [X] T041 [P] [US2] Test e2e: dos requests concurrentes por la última unidad de stock → solo uno gana (research.md §8, "Nota sobre triggers") en `backend/test/checkout.e2e-spec.ts` — **corrido y pasando** contra Neon (2026-08-20); 3/3 en el archivo, 13/13 en la suite e2e completa (auth+products+checkout, sin regresión)
+- [X] T042 [P] [US2] Test Vitest: formulario de checkout bloquea con carrito vacío, en `frontend/app/(shop)/checkout/__tests__/checkout.test.tsx`
 
 ### Implementation for User Story 2
 
-- [ ] T043 [P] [US2] Crear entidad `Cart`/`CartItem` en `backend/src/cart/entities/cart.entity.ts`, `cart-item.entity.ts` (data-model.md §Cart, §CartItem)
-- [ ] T044 [P] [US2] Crear entidad `StockHold` en `backend/src/cart/entities/stock-hold.entity.ts` (data-model.md §StockHold)
-- [ ] T045 [P] [US2] Crear entidad `Order`/`OrderItem` en `backend/src/orders/entities/order.entity.ts`, `order-item.entity.ts` (data-model.md §Order, §OrderItem — incluye `cartId`, campos de dirección de delivery, `couponCode`/`discountCents`)
-- [ ] T046 [P] [US2] Crear entidad `Payment` en `backend/src/payments/entities/payment.entity.ts` (data-model.md §Payment, `providerSessionId` UNIQUE)
-- [ ] T047 [US2] Migración: tablas `cart`, `cart_item`, `stock_hold`, `order`, `order_item`, `payment` + índices (`idx_stock_hold_variant_active`, `idx_stock_hold_cart_variant`, `idx_cart_user_active` único parcial, `idx_cart_item_cart`, `idx_cart_item_variant`, `idx_order_user`, `idx_order_pickup_location`, `idx_order_item_order`, `idx_payment_order`) + `CHECK chk_fulfillment_consistency` en `backend/src/database/migrations/` (data-model.md §Índices)
-- [ ] T048 [US2] Migración: función + trigger `trg_order_item_settle_inventory` — `RAISE EXCEPTION ... USING ERRCODE = 'TS001'` en stock insuficiente (data-model.md §Triggers, mapeado por T018) — decremento atómico + borrado de `StockHold` en `backend/src/database/migrations/`
-- [ ] T049 [US2] Migración: función + trigger `trg_cart_convert_on_order` (marca `Cart.status = 'CONVERTED'`) en `backend/src/database/migrations/` (data-model.md §Triggers)
-- [ ] T050 [US2] Migración: view `v_product_effective_stock` en `backend/src/database/migrations/`; actualizar `ProductsService` (T035) para usarla en el stock mostrado (research.md §3)
-- [ ] T051 [US2] `CartService`: carrito de invitado en Redis vía `RedisService` ya existente (`backend/src/cache/redis.service.ts`) + carrito autenticado en Postgres, en `backend/src/cart/cart.service.ts`
-- [ ] T052 [US2] Endpoints `GET /api/v1/cart`, `POST /api/v1/cart/items`, `PATCH /api/v1/cart/items/:id`, `DELETE /api/v1/cart/items/:id` en `backend/src/cart/cart.controller.ts` — valida contra `v_product_effective_stock`, insuficiente → `InsufficientStockException` (FR-006)
-- [ ] T053 [US2] Endpoint `POST /api/v1/cart/merge` (fusiona invitado→usuario al iniciar sesión, FR-007) en `cart.controller.ts`/`cart.service.ts`
-- [ ] T054 [US2] `CheckoutService`: valida carrito no vacío (`CartEmptyException`), `fulfillmentType=DELIVERY` sin dirección → `DeliveryAddressRequiredException`; `SELECT ... FOR UPDATE` sobre `ProductVariant` + `INSERT StockHold` (research.md §3) en `backend/src/cart/checkout.service.ts`
-- [ ] T055 [US2] Integración Stripe: crear Checkout Session en PEN en `backend/src/payments/stripe.service.ts` (research.md §4)
-- [ ] T056 [US2] Endpoint `POST /api/v1/checkout` (body `fulfillmentType`, `pickupLocationId?` o `deliveryAddress`, rate-limited por `userId`) en `backend/src/cart/checkout.controller.ts`
-- [ ] T057 [US2] Endpoint `POST /api/v1/payments/webhook` (verifica firma Stripe, `INSERT Payment`→`Order`→`OrderItem` idempotente, dispara los triggers; pago fallido/cancelado → no crea `Order`) en `backend/src/payments/payments.controller.ts`
-- [ ] T058 [US2] Componente de mapa (Leaflet + Nominatim, búsqueda por texto y pin arrastrable) en `frontend/app/(shop)/checkout/components/delivery-map.tsx` (research.md §11)
-- [ ] T059 [US2] Página/flujo de carrito y checkout (selección pickup/delivery, mapa, resumen, redirect a Stripe) en `frontend/app/(shop)/cart/page.tsx`, `frontend/app/(shop)/checkout/page.tsx`
-- [ ] T060 [US2] Página de confirmación de pedido en `frontend/app/(shop)/orders/[id]/confirmation/page.tsx`
+- [X] T043 [P] [US2] Crear entidad `Cart`/`CartItem` en `backend/src/cart/entities/cart.entity.ts`, `cart-item.entity.ts` (data-model.md §Cart, §CartItem)
+- [X] T044 [P] [US2] Crear entidad `StockHold` en `backend/src/cart/entities/stock-hold.entity.ts` (data-model.md §StockHold)
+- [X] T045 [P] [US2] Crear entidad `Order`/`OrderItem` en `backend/src/orders/entities/order.entity.ts`, `order-item.entity.ts` (data-model.md §Order, §OrderItem — incluye `cartId`, campos de dirección de delivery, `couponCode`/`discountCents`)
+- [X] T046 [P] [US2] Crear entidad `Payment` en `backend/src/payments/entities/payment.entity.ts` (data-model.md §Payment, `providerSessionId` UNIQUE)
+- [X] T047 [US2] Migración: tablas `cart`, `cart_item`, `stock_hold`, `order`, `order_item`, `payment` + índices (`idx_stock_hold_variant_active`, `idx_stock_hold_cart_variant`, `idx_cart_user_active` único parcial, `idx_cart_item_cart`, `idx_cart_item_variant`, `idx_order_user`, `idx_order_pickup_location`, `idx_order_item_order`, `idx_payment_order`) + `CHECK chk_fulfillment_consistency` en `backend/src/database/migrations/` (data-model.md §Índices)
+- [X] T048 [US2] Migración: función + trigger `trg_order_item_settle_inventory` — `RAISE EXCEPTION ... USING ERRCODE = 'TS001'` en stock insuficiente (data-model.md §Triggers, mapeado por T018) — decremento atómico + borrado de `StockHold` en `backend/src/database/migrations/`
+- [X] T049 [US2] Migración: función + trigger `trg_cart_convert_on_order` (marca `Cart.status = 'CONVERTED'`) en `backend/src/database/migrations/` (data-model.md §Triggers)
+- [X] T050 [US2] Migración: view `v_product_effective_stock` en `backend/src/database/migrations/`; actualizar `ProductsService` (T035) para usarla en el stock mostrado (research.md §3)
+- [X] T051 [US2] `CartService`: carrito de invitado en Redis vía `RedisService` ya existente (`backend/src/cache/redis.service.ts`) + carrito autenticado en Postgres, en `backend/src/cart/cart.service.ts`
+- [X] T052 [US2] Endpoints `GET /api/v1/cart`, `POST /api/v1/cart/items`, `PATCH /api/v1/cart/items/:id`, `DELETE /api/v1/cart/items/:id` en `backend/src/cart/cart.controller.ts` — valida contra `v_product_effective_stock`, insuficiente → `InsufficientStockException` (FR-006)
+- [X] T053 [US2] Endpoint `POST /api/v1/cart/merge` (fusiona invitado→usuario al iniciar sesión, FR-007) en `cart.controller.ts`/`cart.service.ts`
+- [X] T054 [US2] `CheckoutService`: valida carrito no vacío (`CartEmptyException`), `fulfillmentType=DELIVERY` sin dirección → `DeliveryAddressRequiredException`; `SELECT ... FOR UPDATE` sobre `ProductVariant` + `INSERT StockHold` (research.md §3) en `backend/src/cart/checkout.service.ts`
+- [X] T055 [US2] Integración Stripe: crear Checkout Session en PEN en `backend/src/payments/stripe.service.ts` (research.md §4)
+- [X] T056 [US2] Endpoint `POST /api/v1/checkout` (body `fulfillmentType`, `pickupLocationId?` o `deliveryAddress`, rate-limited por `userId`) en `backend/src/cart/checkout.controller.ts`
+- [X] T057 [US2] Endpoint `POST /api/v1/payments/webhook` (verifica firma Stripe, `INSERT Payment`→`Order`→`OrderItem` idempotente, dispara los triggers; pago fallido/cancelado → no crea `Order`) en `backend/src/payments/payments.controller.ts`
+- [X] T058 [US2] Componente de mapa (Leaflet + Nominatim, búsqueda por texto y pin arrastrable) en `frontend/app/(shop)/checkout/components/delivery-map.tsx` (research.md §11)
+- [X] T059 [US2] Página/flujo de carrito y checkout (selección pickup/delivery, mapa, resumen, redirect a Stripe) en `frontend/app/(shop)/cart/page.tsx`, `frontend/app/(shop)/checkout/page.tsx` — checkout es DELIVERY-only por ahora: PICKUP requiere pickupLocationId y no hay endpoint público para listar ubicaciones de retiro aún (CRUD ADMIN-only, T070 sin construir)
+- [X] T060 [US2] Página de confirmación de pedido en `frontend/app/(shop)/orders/confirmation/page.tsx` — ruta con query param (`?session_id=`) en vez de `orders/[id]/confirmation`: el Order se crea async vía webhook de Stripe (puede tardar más que el redirect) y `GET /orders/:id` no existe aún (US3), así que es un "pago recibido, confirmando" y no un detalle de pedido
 
 **Checkpoint**: US1 + US2 dan un MVP de compra end-to-end funcional
 
@@ -156,15 +161,15 @@ verificar que no se ve el de otros usuarios.
 
 ### Tests for User Story 3 ⚠️ NON-NEGOTIABLE (Principio III — auth)
 
-- [ ] T061 [P] [US3] Test Supertest: `GET /orders/:id` de otro usuario → `OrderAccessDeniedException` (403), en `backend/test/orders.e2e-spec.ts`
+- [X] T061 [P] [US3] Test Supertest: `GET /orders/:id` de otro usuario → `OrderAccessDeniedException` (403), en `backend/test/orders.e2e-spec.ts`
 
 ### Implementation for User Story 3
 
-- [ ] T062 [US3] Endpoint `POST /api/v1/auth/oauth/google` (crea/vincula `User` desde perfil verificado) en `backend/src/auth/auth.controller.ts`/`auth.service.ts` (research.md §2)
-- [ ] T063 [US3] `GET /api/v1/orders` y `GET /api/v1/orders/:id` — filtrado por rol (`USER` ve propios, `ADMIN` todos, `DELIVERY` asignados); acceso fuera de alcance → `OrderAccessDeniedException` en `backend/src/orders/orders.controller.ts`/`orders.service.ts` (FR-012, FR-018)
-- [ ] T064 [US3] Configurar NextAuth (`Credentials` → `/auth/login`, `Google` → `/auth/oauth/google`) con callback `jwt` de refresh silencioso en `frontend/app/api/auth/[...nextauth]/route.ts` (research.md §2)
-- [ ] T065 [P] [US3] Páginas de login/registro en `frontend/app/(account)/login/page.tsx`, `frontend/app/(account)/register/page.tsx`
-- [ ] T066 [US3] Página de historial de pedidos propio en `frontend/app/(account)/orders/page.tsx`
+- [X] T062 [US3] Endpoint `POST /api/v1/auth/oauth/google` (crea/vincula `User` desde perfil verificado) en `backend/src/auth/auth.controller.ts`/`auth.service.ts` (research.md §2)
+- [X] T063 [US3] `GET /api/v1/orders` y `GET /api/v1/orders/:id` — filtrado por rol (`USER` ve propios, `ADMIN` todos, `DELIVERY` asignados); acceso fuera de alcance → `OrderAccessDeniedException` en `backend/src/orders/orders.controller.ts`/`orders.service.ts` (FR-012, FR-018)
+- [X] T064 [US3] Configurar NextAuth (`Credentials` → `/auth/login`, `Google` → `/auth/oauth/google`) con callback `jwt` de refresh silencioso en `frontend/app/api/auth/[...nextauth]/route.ts` (research.md §2) — probado en browser (Credentials) contra backend real, `accessToken`/`role`/`user.id` en sesión OK; Google pendiente de `GOOGLE_CLIENT_SECRET` real para probar ese flujo
+- [X] T065 [P] [US3] Páginas de login/registro en `frontend/app/(account)/login/page.tsx`, `frontend/app/(account)/register/page.tsx`
+- [X] T066 [US3] Página de historial de pedidos propio en `frontend/app/(account)/orders/page.tsx`
 
 **Checkpoint**: cuenta persistente y trazabilidad de pedidos completas
 
@@ -180,19 +185,22 @@ inmediato en catálogo; como `USER`/`DELIVERY`, verificar 403.
 
 ### Tests for User Story 4
 
-- [ ] T067 [P] [US4] Test Supertest: `USER`/`DELIVERY` reciben 403 en endpoints de inventario, en `backend/test/inventory.e2e-spec.ts`
+- [X] T067 [P] [US4] Test Supertest: `USER`/`DELIVERY` reciben 403 en endpoints de inventario, en `backend/test/inventory.e2e-spec.ts`
 
 ### Implementation for User Story 4
 
-- [ ] T068 [US4] `POST/PATCH/DELETE /api/v1/categories` (`ADMIN`) con `@Audited('Category')` en `backend/src/categories/categories.controller.ts`
-- [ ] T069 [US4] `POST/PATCH/DELETE /api/v1/products` y `/products/:id/variants` (`ADMIN`, `INVENTORY_MANAGER`) con `@Audited('Product')` en `backend/src/products/products.controller.ts`
-- [ ] T070 [US4] `GET/POST/PATCH /api/v1/pickup-locations` (`ADMIN`) con `@Audited('PickupLocation')` en `backend/src/pickup-locations/pickup-locations.controller.ts`
-- [ ] T071 [US4] `GET /api/v1/users?role=` (`ADMIN`, para asignar `DELIVERY`) en `backend/src/users/users.controller.ts`
-- [ ] T072 [US4] Migración: view `v_order_summary` en `backend/src/database/migrations/` (data-model.md §Vistas)
-- [ ] T073 [US4] Endpoint `GET /api/v1/audit-log?entityType=&entityId=&actorUserId=&page=` (`ADMIN`) en `backend/src/audit/audit.controller.ts` (FR-036)
+- [X] T068 [US4] `POST/PATCH/DELETE /api/v1/categories` (`ADMIN`) con `@Audited('Category')` en `backend/src/categories/categories.controller.ts`
+- [X] T069 [US4] `POST/PATCH/DELETE /api/v1/products` y `/products/:id/variants` (`ADMIN`, `INVENTORY_MANAGER`) con `@Audited('Product')` en `backend/src/products/products.controller.ts`
+- [X] T069A [US4] `RemoteStorageService` (wrapper de `@aws-sdk/client-s3`, presigned PUT contra R2) en `backend/src/products/remote-storage.service.ts`; endpoint `POST /api/v1/products/:id/images/presign` (`ADMIN`, `INVENTORY_MANAGER`) en `backend/src/products/product-images.controller.ts` (contracts/api.md §Imágenes de producto)
+- [X] T069B [US4] `POST /api/v1/products/:id/images` (crea `ProductImage` tras confirmar subida), `DELETE /api/v1/products/:id/images/:imageId`, `PATCH /api/v1/products/:id/images/reorder` (`ADMIN`, `INVENTORY_MANAGER`) con `@Audited('Product')` en `product-images.controller.ts`/`product-images.service.ts`
+- [X] T070 [US4] `GET/POST/PATCH /api/v1/pickup-locations` (`ADMIN`) con `@Audited('PickupLocation')` en `backend/src/pickup-locations/pickup-locations.controller.ts`
+- [X] T071 [US4] `GET /api/v1/users?role=` (`ADMIN`, para asignar `DELIVERY`) en `backend/src/users/users.controller.ts`
+- [X] T072 [US4] Migración: view `v_order_summary` en `backend/src/database/migrations/` (data-model.md §Vistas)
+- [X] T073 [US4] Endpoint `GET /api/v1/audit-log?entityType=&entityId=&actorUserId=&page=` (`ADMIN`) en `backend/src/audit/audit.controller.ts` (FR-036)
 - [ ] T074 [US4] Panel admin: gestión de productos/variantes/stock en `frontend/app/admin/products/page.tsx`
-- [ ] T075 [US4] Panel admin: gestión de categorías y sucursales en `frontend/app/admin/categories/page.tsx`, `frontend/app/admin/pickup-locations/page.tsx`
-- [ ] T076 [US4] Panel admin: vista de audit log en `frontend/app/admin/audit-log/page.tsx`
+- [ ] T074A [US4] Componente de upload de fotos (pide presign a T069A → `PUT` directo a R2 → confirma con T069B; drag-and-drop de orden) en `frontend/app/admin/products/components/image-upload.tsx`, integrado en T074
+- [X] T075 [US4] Panel admin: gestión de categorías y sucursales en `frontend/app/admin/categories/page.tsx`, `frontend/app/admin/pickup-locations/page.tsx`
+- [X] T076 [US4] Panel admin: vista de audit log en `frontend/app/admin/audit-log/page.tsx`
 
 **Checkpoint**: catálogo administrable sin tocar la base de datos a mano
 

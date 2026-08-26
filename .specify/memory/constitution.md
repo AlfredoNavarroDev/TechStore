@@ -1,19 +1,22 @@
 <!--
 Sync Impact Report
-Version change: 1.0.0 → 1.0.1
+Version change: 1.0.1 → 1.1.0
 Modified principles: none (Core Principles I–V unchanged)
 Modified sections:
-  - Technology Stack Constraints: narrowed Redis's declared role from "cache/guest
-    cart/rate limiting" to "guest cart storage only", per validated research
-    (specs/001-core-store-mvp/research.md §§3, 9). Checkout stock reservation moved to
-    Postgres (`StockHold` entity, transactional, race-condition-safe) instead of Redis TTL.
-    Rate limiting clarified as in-memory (@nestjs/throttler), not Redis-backed, for the
-    current single-instance deployment target.
+  - Technology Stack Constraints: swapped Redis provider from Upstash (REST client) to the
+    official `redis` client over a standard TCP connection (e.g. Redis Cloud free tier),
+    still scoped to guest cart storage only; added Cloudflare R2 (S3-compatible object
+    storage) for product photos, with only the resulting URL persisted in Postgres
+    (`ProductImage.url`, specs/001-core-store-mvp/data-model.md §ProductImage) — the binary
+    never touches the NestJS server or Postgres.
+  - Security & Data Integrity: updated the example secrets list (`UPSTASH_REDIS_REST_TOKEN` →
+    `REDIS_URL`, `R2_SECRET_ACCESS_KEY`) to match the new providers.
 Added sections: none
 Removed sections: none
 Deferred TODOs: none
-Rationale for PATCH bump: clarifies/narrows an existing stack constraint to match validated
-design decisions; no Core Principle was added, removed, or redefined.
+Rationale for MINOR bump: adds a new storage capability (Cloudflare R2 for product photos)
+and swaps an existing provider (Upstash → official Redis client) — materially expands stack
+guidance without redefining or removing a Core Principle.
 -->
 # TechStore Constitution
 
@@ -45,7 +48,7 @@ everything else is lower-risk portfolio surface area.
 ### IV. Security & Data Integrity
 JWT + role checks guard every mutating endpoint. Stripe webhook signatures MUST be verified
 before trusting payload contents. Secrets (`DATABASE_URL`, `JWT_SECRET`, `STRIPE_SECRET_KEY`,
-`UPSTASH_REDIS_REST_TOKEN`, etc.) MUST NEVER be committed; `.env` / `.env.local` stay
+`REDIS_URL`, `R2_SECRET_ACCESS_KEY`, etc.) MUST NEVER be committed; `.env` / `.env.local` stay
 gitignored. All external input (body, query, params) is validated at the controller boundary,
 never trusted downstream.
 **Rationale**: this is an e-commerce app handling payments and user accounts; a single leaked
@@ -65,13 +68,16 @@ ceremony.
 Locked stack (changes require a constitution amendment, not an ad-hoc PR):
 - Backend: NestJS 11 + TypeORM on Neon Postgres (source of truth for all state, including
   checkout stock reservations — see `StockHold` in `specs/001-core-store-mvp/data-model.md`),
-  Upstash Redis (REST) scoped to **guest cart storage only**, JWT + roles with a NextAuth
-  bridge for OAuth, Stripe Checkout Sessions + webhooks, API versioned by URI. Catalog caching
-  and rate limiting are NOT Redis-backed by default — rate limiting uses in-memory
-  `@nestjs/throttler` (single-instance deployment); either may move to Redis only if a
-  concrete, measured need arises (Principle V) and the constitution is amended accordingly.
+  Redis (official `redis` client, TCP connection — e.g. Redis Cloud) scoped to **guest cart
+  storage only**, Cloudflare R2 (S3-compatible object storage) for product photos — the binary
+  never touches Postgres, only the resulting URL is persisted (`ProductImage.url`) — JWT +
+  roles with a NextAuth bridge for OAuth, Stripe Checkout Sessions + webhooks, API versioned by
+  URI. Catalog caching and rate limiting are NOT Redis-backed by default — rate limiting uses
+  in-memory `@nestjs/throttler` (single-instance deployment); either may move to Redis only if
+  a concrete, measured need arises (Principle V) and the constitution is amended accordingly.
 - Frontend: Next.js 16 (App Router) + React 19, NextAuth (Credentials + Google), Tailwind CSS.
-- No Docker requirement — Postgres and Redis are managed cloud services (Neon, Upstash).
+- No Docker requirement — Postgres, Redis, and object storage are managed cloud services (Neon,
+  Redis Cloud, Cloudflare R2).
 - Deployment: backend on Render, frontend on Vercel.
 
 ## Development Workflow
@@ -94,4 +100,4 @@ wording/clarification only), and updating `Last Amended`. Spec Kit artifacts
 principles before marking work complete; deviations MUST be justified in the plan's
 Complexity Tracking section, not silently introduced.
 
-**Version**: 1.0.1 | **Ratified**: 2026-08-07 | **Last Amended**: 2026-08-07
+**Version**: 1.1.0 | **Ratified**: 2026-08-07 | **Last Amended**: 2026-08-19

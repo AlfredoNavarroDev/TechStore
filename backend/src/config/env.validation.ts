@@ -17,13 +17,14 @@ export const envSchema: z.ZodType<Record<string, unknown>> = z.object({
       },
     ),
 
-  // Upstash Redis (REST)
-  UPSTASH_REDIS_REST_URL: z
+  // Redis (cliente oficial, ej. Redis Cloud)
+  REDIS_URL: z
     .string()
-    .url('UPSTASH_REDIS_REST_URL debe ser una URL válida'),
-  UPSTASH_REDIS_REST_TOKEN: z
-    .string()
-    .min(1, 'UPSTASH_REDIS_REST_TOKEN es requerido'),
+    .min(1, 'REDIS_URL es requerido')
+    .refine((v) => v.startsWith('redis://') || v.startsWith('rediss://'), {
+      message:
+        'REDIS_URL debe ser una connection string de Redis (redis:// o rediss://)',
+    }),
 
   // Auth
   JWT_SECRET: z
@@ -43,6 +44,18 @@ export const envSchema: z.ZodType<Record<string, unknown>> = z.object({
 
   // Checkout
   STOCK_HOLD_TTL_MINUTES: z.coerce.number().int().positive().default(15),
+
+  // Cloudflare R2 (fotos de producto — S3-compatible)
+  R2_ACCOUNT_ID: z.string().min(1, 'R2_ACCOUNT_ID es requerido'),
+  R2_ACCESS_KEY_ID: z.string().min(1, 'R2_ACCESS_KEY_ID es requerido'),
+  R2_SECRET_ACCESS_KEY: z.string().min(1, 'R2_SECRET_ACCESS_KEY es requerido'),
+  R2_BUCKET: z.string().min(1, 'R2_BUCKET es requerido'),
+  R2_PUBLIC_URL: z
+    .union([
+      z.string().url('R2_PUBLIC_URL debe ser una URL válida'),
+      z.literal(''),
+    ])
+    .optional(),
 
   // CORS
   CORS_ORIGIN: z.string().default('http://localhost:3000'),

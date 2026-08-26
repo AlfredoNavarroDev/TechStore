@@ -14,7 +14,7 @@ externa (Stripe) en Soles (PEN), gestión de pedidos con historial/estado, RBAC 
 (`USER`, `ADMIN`, `INVENTORY_MANAGER`, `DELIVERY`) y panel de administración de inventario. Enfoque
 técnico: backend NestJS 11 + TypeORM sobre Neon Postgres como única fuente de verdad,
 autoridad de autorización y dueño de la reserva de stock transaccional (`StockHold`); Redis
-(Upstash) acotado a carrito de invitado; frontend Next.js 16 (App Router) consumiendo
+(cliente oficial, ej. Redis Cloud) acotado a carrito de invitado; frontend Next.js 16 (App Router) consumiendo
 exclusivamente `/api/v1` (Principio I de la constitución).
 
 ## Technical Context
@@ -24,11 +24,13 @@ exclusivamente `/api/v1` (Principio I de la constitución).
 
 **Primary Dependencies**:
 - Backend (ya en `package.json`): `@nestjs/common|core|platform-express|config|typeorm` ^11,
-  `typeorm` ^1.1.0, `pg`, `@upstash/redis`, `zod`, `reflect-metadata`, `rxjs`.
+  `typeorm` ^1.1.0, `pg`, `redis` (cliente oficial), `zod`, `reflect-metadata`, `rxjs`.
 - Backend (a agregar en Phase 0/implementación, requerido por la constitución y el spec):
   `class-validator` + `class-transformer` (Principio II — validación de DTOs),
   `@nestjs/jwt` + `@nestjs/passport` + `passport-jwt` (JWT auth, FR-013/FR-019),
-  `bcrypt` (hash de contraseñas), `stripe` (pasarela de pago, FR-009/FR-024).
+  `bcrypt` (hash de contraseñas), `stripe` (pasarela de pago, FR-009/FR-024),
+  `@aws-sdk/client-s3` + `@aws-sdk/s3-request-presigner` (presigned URLs para subir fotos de
+  producto a Cloudflare R2 — API S3-compatible, mismo SDK que S3 real).
 - Frontend (ya en `package.json`): `next` 16.2.12 (App Router), `react`/`react-dom` 19.2.4,
   `tailwindcss` 4.
 - Frontend (a agregar): `next-auth` (Credentials + Google, puente con el JWT del backend, per
@@ -37,11 +39,14 @@ exclusivamente `/api/v1` (Principio I de la constitución).
 
 **Storage**: Neon Postgres (fuente de verdad — usuarios, catálogo, carritos, pedidos, pagos,
 **y la reserva de stock de checkout vía la entidad `StockHold`**, research.md §3 revisado)
-vía TypeORM. Upstash Redis (REST) queda acotado a un solo uso confirmado: **carrito de
-invitado**. Cache de catálogo y rate limiting (mencionados como capacidad del stack en la
+vía TypeORM. Redis (cliente oficial, conexión TCP — ej. Redis Cloud) queda acotado a un solo
+uso confirmado: **carrito de invitado**. Cache de catálogo y rate limiting (mencionados como capacidad del stack en la
 constitución) quedan diferidos — sin FR/SC que los requiera a esta escala de portafolio, y el
 rate limiting de `/checkout` (research.md §9) se resuelve con `@nestjs/throttler` en memoria,
-sin Redis.
+sin Redis. **Cloudflare R2** (bucket S3-compatible) almacena los binarios de fotos de
+producto — Postgres solo guarda la URL resultante en `ProductImage.url`
+(data-model.md §ProductImage); el servidor NestJS nunca mueve el binario (flujo de presigned
+URL, `contracts/api.md` §Imágenes de producto).
 
 **Testing**: Backend — Jest (unit, config ya presente en `backend/package.json`) + Supertest
 (`test:e2e`, ya presente). Frontend — sin tooling de test instalado aún; debe seleccionarse en
@@ -88,7 +93,7 @@ Principio V (Simplicity & Portfolio Scope), no se diseña para escala que el spe
 | III. Test-First (NON-NEGOTIABLE) | Backend ya tiene Jest+Supertest listos. Frontend: research.md §1 fija Vitest + RTL (unit/component) + Playwright (e2e multi-rol) — ambos lados cubiertos antes de implementar. | PASS (resuelto en Phase 0) |
 | IV. Security & Data Integrity | JWT+roles en cada endpoint mutante (FR-019, `contracts/api.md` §Autorización transversal); verificación de firma de webhook Stripe (research.md §4); secrets en `.env` (ya gitignorado); validación de todo input externo. | PASS (compromiso de diseño) |
 | V. Simplicity & Portfolio Scope | Reserva de stock resuelta dentro de Postgres (`StockHold` + lock de fila, research.md §3) en vez de partir la fuente de verdad entre dos stores; rate limiting de hoarding en memoria, no Redis distribuido (research.md §9); sin microservicios ni capas especulativas; RBAC con guards nativos de NestJS en vez de una librería de políticas (research.md §5). | PASS |
-| Stack Constraints | NestJS 11 + TypeORM + Neon + Upstash Redis + Stripe (backend), Next.js 16 + NextAuth + Tailwind (frontend) — coincide exactamente con lo ya scaffoldeado en `backend/` y `frontend/`. | PASS |
+| Stack Constraints | NestJS 11 + TypeORM + Neon + Redis (cliente oficial) + Cloudflare R2 + Stripe (backend), Next.js 16 + NextAuth + Tailwind (frontend) — coincide exactamente con lo ya scaffoldeado en `backend/` y `frontend/`. | PASS |
 
 **Post-Phase 1**: sin nuevas violaciones introducidas por `data-model.md` o `contracts/api.md`.
 Race condition de stock, idempotencia de pago, y ACID de las 4 operaciones multi-escritura

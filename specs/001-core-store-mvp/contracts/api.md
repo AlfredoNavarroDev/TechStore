@@ -19,8 +19,8 @@ indique "público". Los códigos de rol entre corchetes indican quién puede lla
 | Método | Ruta | Rol | Descripción |
 |---|---|---|---|
 | GET | `/categories` | cualquiera | Lista categorías |
-| GET | `/products?category=&q=&page=` | cualquiera | Catálogo filtrado (categoría) + búsqueda por texto; cada variante incluye precio base y precio efectivo (con `Promotion` aplicada si corresponde, FR-033/034) |
-| GET | `/products/:id` | cualquiera | Detalle + variantes + stock efectivo + precio efectivo con promoción |
+| GET | `/products?category=&q=&page=` | cualquiera | Catálogo filtrado (categoría) + búsqueda por texto; cada producto incluye `images` (galería ordenada por `position`, puede ser vacía) y cada variante incluye precio base y precio efectivo (con `Promotion` aplicada si corresponde, FR-033/034) |
+| GET | `/products/:id` | cualquiera | Detalle + `images` (galería completa) + variantes + stock efectivo + precio efectivo con promoción |
 
 ## Carrito (FR-005..007, FR-020, FR-024)
 
@@ -75,6 +75,18 @@ indique "público". Los códigos de rol entre corchetes indican quién puede lla
 | POST / PATCH / DELETE | `/products/:id/variants` | `ADMIN`, `INVENTORY_MANAGER` | Gestión de variantes + stock |
 | GET / POST / PATCH | `/pickup-locations` | `ADMIN` | Gestión de sucursales |
 | GET | `/users?role=` | `ADMIN` | Lista usuarios (para asignar como `DELIVERY`) |
+
+## Imágenes de producto (galería, `ADMIN`/`INVENTORY_MANAGER`)
+
+Flujo de subida vía presigned URL (Cloudflare R2, S3-compatible) — el binario nunca pasa por
+el servidor NestJS (data-model.md §ProductImage):
+
+| Método | Ruta | Rol | Descripción |
+|---|---|---|---|
+| POST | `/products/:id/images/presign` | `ADMIN`, `INVENTORY_MANAGER` | Body: `fileName`, `contentType`. Genera una URL PUT firmada de R2 (expira a los pocos minutos) + la key/URL pública final; el admin sube el archivo directo al bucket desde el browser con esa URL |
+| POST | `/products/:id/images` | `ADMIN`, `INVENTORY_MANAGER` | Body: `url`, `position?`. Confirma la subida (ya hecha contra R2) y crea el `ProductImage`. `@Audited('Product')` |
+| DELETE | `/products/:id/images/:imageId` | `ADMIN`, `INVENTORY_MANAGER` | Borra el registro `ProductImage` (y el objeto en R2). `@Audited('Product')` |
+| PATCH | `/products/:id/images/reorder` | `ADMIN`, `INVENTORY_MANAGER` | Body: `[{ imageId, position }]`. Actualiza `position` en lote — define cuál es la imagen principal (`position = 0`) |
 
 ## Auditoría (FR-036)
 

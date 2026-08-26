@@ -1,31 +1,50 @@
-import { Injectable } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { Redis } from '@upstash/redis';
+import { createClient, RedisClientType } from 'redis';
 
-// Wrapper delgado sobre el cliente REST de Upstash Redis (sin conexión persistente,
-// funciona bien en entornos serverless/edge).
+// Wrapper delgado sobre el cliente oficial de Redis (conexión TCP persistente,
+// ej. Redis Cloud). A diferencia del cliente REST de Upstash, este cliente solo
+// guarda strings — set()/get() serializan/deserializan JSON a mano.
 @Injectable()
-export class RedisService {
-  readonly client: Redis;
+export class RedisService implements OnModuleInit, OnModuleDestroy {
+  private readonly logger = new Logger(RedisService.name);
+  readonly client: RedisClientType;
 
   constructor(private readonly config: ConfigService) {
-    this.client = new Redis({
-      url: this.config.get<string>('UPSTASH_REDIS_REST_URL')!,
-      token: this.config.get<string>('UPSTASH_REDIS_REST_TOKEN')!,
+    this.client = createClient({
+      url: this.config.get<string>('REDIS_URL'),
     });
+    this.client.on('error', (err: Error) =>
+      this.logger.error(`Redis client error: ${err.message}`),
+    );
+  }
+
+  async onModuleInit(): Promise<void> {
+    await this.client.connect();
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    await this.client.quit();
   }
 
   // Lee un valor; null si no existe la key.
   async get<T>(key: string): Promise<T | null> {
-    return this.client.get<T>(key);
+    const value = await this.client.get(key);
+    return value === null ? null : (JSON.parse(value) as T);
   }
 
   // Escribe un valor, con expiración opcional en segundos.
   async set(key: string, value: unknown, ttlSeconds?: number): Promise<void> {
+    const serialized = JSON.stringify(value);
     if (ttlSeconds) {
-      await this.client.set(key, value, { ex: ttlSeconds });
+      await this.client.set(key, serialized, { EX: ttlSeconds });
     } else {
-      await this.client.set(key, value);
+      await this.client.set(key, serialized);
     }
   }
 

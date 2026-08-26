@@ -2,6 +2,7 @@ import {
   CallHandler,
   ExecutionContext,
   Injectable,
+  Logger,
   NestInterceptor,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -34,6 +35,8 @@ const METHOD_TO_OPERATION: Record<string, AuditOperation> = {
  */
 @Injectable()
 export class AuditInterceptor implements NestInterceptor {
+  private readonly logger = new Logger(AuditInterceptor.name);
+
   constructor(
     private readonly reflector: Reflector,
     private readonly auditService: AuditService,
@@ -59,13 +62,20 @@ export class AuditInterceptor implements NestInterceptor {
         if (!entityId || !request.user?.sub) {
           return;
         }
-        void this.auditService.record({
-          actorUserId: request.user.sub,
-          entityType,
-          entityId,
-          operation,
-          metadata: request.auditMetadata ?? null,
-        });
+        this.auditService
+          .record({
+            actorUserId: request.user.sub,
+            entityType,
+            entityId,
+            operation,
+            metadata: request.auditMetadata ?? null,
+          })
+          .catch((error: unknown) => {
+            this.logger.error(
+              `Fallo al registrar audit log (${entityType}:${entityId})`,
+              error instanceof Error ? error.stack : String(error),
+            );
+          });
       }),
     );
   }

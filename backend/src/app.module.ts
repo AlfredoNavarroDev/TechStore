@@ -12,6 +12,11 @@ import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { PickupLocationsModule } from './pickup-locations/pickup-locations.module';
+import { CategoriesModule } from './categories/categories.module';
+import { ProductsModule } from './products/products.module';
+import { CartModule } from './cart/cart.module';
+import { PaymentsModule } from './payments/payments.module';
+import { OrdersModule } from './orders/orders.module';
 
 /**
  * Módulo raíz. Agrupa configuración (env), acceso a datos (TypeORM/Postgres)
@@ -30,6 +35,11 @@ import { PickupLocationsModule } from './pickup-locations/pickup-locations.modul
     AuditModule,
     AuthModule,
     PickupLocationsModule,
+    CategoriesModule,
+    ProductsModule,
+    PaymentsModule,
+    CartModule,
+    OrdersModule,
   ],
   controllers: [AppController, HealthController],
   providers: [AppService, { provide: APP_GUARD, useClass: ThrottlerGuard }],

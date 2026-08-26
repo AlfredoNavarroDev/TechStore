@@ -3,11 +3,14 @@ import { validateEnv } from './env.validation';
 const validEnv = {
   DATABASE_URL:
     'postgresql://user:pass@ep-xxx.neon.tech/techstore?sslmode=require',
-  UPSTASH_REDIS_REST_URL: 'https://us1-example.upstash.io',
-  UPSTASH_REDIS_REST_TOKEN: 'token123',
+  REDIS_URL: 'redis://default:password@localhost:6379',
   JWT_SECRET: 'a'.repeat(32),
   STRIPE_SECRET_KEY: 'sk_test_123',
   STRIPE_WEBHOOK_SECRET: 'whsec_123',
+  R2_ACCOUNT_ID: 'account123',
+  R2_ACCESS_KEY_ID: 'key123',
+  R2_SECRET_ACCESS_KEY: 'secret123',
+  R2_BUCKET: 'techstore-products',
 };
 
 describe('validateEnv', () => {
@@ -38,10 +41,16 @@ describe('validateEnv', () => {
     );
   });
 
-  it('rechaza UPSTASH_REDIS_REST_URL inválida', () => {
-    expect(() =>
-      validateEnv({ ...validEnv, UPSTASH_REDIS_REST_URL: 'not-a-url' }),
-    ).toThrow(/UPSTASH_REDIS_REST_URL/);
+  it('rechaza REDIS_URL sin esquema redis://', () => {
+    expect(() => validateEnv({ ...validEnv, REDIS_URL: 'not-a-url' })).toThrow(
+      /REDIS_URL/,
+    );
+  });
+
+  it('rechaza si falta R2_BUCKET', () => {
+    const rest: Record<string, string> = { ...validEnv };
+    delete rest.R2_BUCKET;
+    expect(() => validateEnv(rest)).toThrow(/R2_BUCKET/);
   });
 
   it('coacciona PORT de string a number', () => {

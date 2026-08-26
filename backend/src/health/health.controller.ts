@@ -1,4 +1,5 @@
 import { Controller, Get, VERSION_NEUTRAL, Version } from '@nestjs/common';
+import { Public } from '../common/decorators/public.decorator';
 
 /**
  * GET /health — sin prefijo /api ni versión, usado por Render para health checks
@@ -8,6 +9,7 @@ import { Controller, Get, VERSION_NEUTRAL, Version } from '@nestjs/common';
 export class HealthController {
   @Get()
   @Version(VERSION_NEUTRAL)
+  @Public()
   check() {
     return { status: 'ok', timestamp: new Date().toISOString() };
   }

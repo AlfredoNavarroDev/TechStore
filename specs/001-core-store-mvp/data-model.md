@@ -18,6 +18,7 @@ erDiagram
     CATEGORY ||--o{ PROMOTION : "scopes (CATEGORY)"
 
     PRODUCT ||--o{ PRODUCT_VARIANT : has
+    PRODUCT ||--o{ PRODUCT_IMAGE : has
     PRODUCT ||--o{ PROMOTION : "scopes (PRODUCT)"
 
     PRODUCT_VARIANT ||--o{ CART_ITEM : "in"
@@ -62,6 +63,12 @@ erDiagram
         uuid productId FK
         int priceCents
         int stockQuantity
+    }
+    PRODUCT_IMAGE {
+        uuid id PK
+        uuid productId FK
+        string url
+        int position
     }
     PICKUP_LOCATION {
         uuid id PK
@@ -210,7 +217,8 @@ pago (o por limpieza periódica de higiene, no de corrección).
 | categoryId | UUID (FK → Category) | requerido |
 | createdAt / updatedAt | timestamp | |
 
-**Relaciones**: N—1 `Category`; 1—N `ProductVariant` (mínimo 1, US4-AS1).
+**Relaciones**: N—1 `Category`; 1—N `ProductVariant` (mínimo 1, US4-AS1); 1—N `ProductImage`
+(cero o más — un producto sin fotos aún es válido, catálogo cae a un placeholder en frontend).
 
 ## ProductVariant
 
@@ -221,6 +229,23 @@ pago (o por limpieza periódica de higiene, no de corrección).
 | attributes | jsonb | ej. `{ color, capacidad }` |
 | priceCents | integer | precio en céntimos de PEN (FR-023) — evita floats en dinero |
 | stockQuantity | integer | >= 0; disponibilidad efectiva = `stockQuantity - Σ StockHold.quantity con expiresAt > now()` (research.md §3, Postgres — revisado) |
+
+## ProductImage
+
+| Campo | Tipo | Reglas |
+|---|---|---|
+| id | UUID (PK) | |
+| productId | UUID (FK → Product) | requerido |
+| url | string | URL pública del objeto en Cloudflare R2 (bucket S3-compatible); el binario nunca pasa por Postgres |
+| position | integer | orden dentro de la galería del producto; `0` = imagen principal/thumbnail de catálogo; default 0 |
+| createdAt | timestamp | |
+
+**Relaciones**: N—1 `Product`. **Uso**: galería por producto (no por `ProductVariant` — todas
+las variantes de un mismo producto comparten las mismas fotos, Assumptions). Subida vía flujo
+de presigned URL: el backend genera una URL PUT firmada de R2 (`ADMIN`/`INVENTORY_MANAGER`),
+el admin sube el archivo directo al bucket desde el browser, y solo entonces el backend
+persiste el registro `ProductImage` con la URL final (`contracts/api.md` §Imágenes de
+producto) — el servidor NestJS nunca mueve el binario.
 
 ## PickupLocation
 
@@ -638,6 +663,9 @@ CREATE INDEX idx_product_name_trgm ON product USING gin (name gin_trgm_ops);
 -- ProductVariant: join constante Product → ProductVariant en cada respuesta de catálogo.
 CREATE INDEX idx_product_variant_product ON product_variant (product_id);
 
+-- ProductImage: cargar la galería ordenada de un producto (catálogo + detalle, hot path).
+CREATE INDEX idx_product_image_product ON product_image (product_id, position);
+
 -- StockHold: dos patrones de acceso distintos, dos índices distintos.
 -- 1) v_product_effective_stock: SUM agrupado por variante, solo holds no vencidos.
 CREATE INDEX idx_stock_hold_variant_active ON stock_hold (product_variant_id) WHERE expires_at > now();
@@ -699,6 +727,8 @@ destino sin invalidar la fila que la tiene, `SET NULL`.
 
 | FK | Estrategia | Por qué |
 |---|---|---|
+| `Product.categoryId → Category` | RESTRICT | No borrar una categoría con productos activos; desactivar/reasignar productos primero |
+| `ProductVariant.productId → Product` | CASCADE | Variante no existe sin su producto — dato derivado, sin valor histórico/legal propio |
 | `RefreshToken.userId → User` | CASCADE | Datos de sesión, desechables con el usuario |
 | `Cart.userId → User` | CASCADE | Carrito es dato derivado del usuario |
 | `StockHold.cartId → Cart` | CASCADE | El hold no tiene sentido sin su carrito |
@@ -717,6 +747,7 @@ destino sin invalidar la fila que la tiene, `SET NULL`.
 | `CouponRedemption.userId → User` | RESTRICT | Idem |
 | `CouponRedemption.orderId → Order` | CASCADE | Si el pedido (financiero) se borra, su redención asociada se borra con él |
 | `Promotion.productId / categoryId → Product / Category` | CASCADE | Promoción sin su producto/categoría no tiene sentido — se borra con ellos |
+| `ProductImage.productId → Product` | CASCADE | Foto sin su producto no tiene sentido — dato derivado, sin valor histórico/legal |
 | `AuditLog.actorUserId → User` | RESTRICT | El rastro de auditoría no debe desaparecer si se borra la cuenta del actor — es justo el caso que debe sobrevivir |
 
 ## AuditLog

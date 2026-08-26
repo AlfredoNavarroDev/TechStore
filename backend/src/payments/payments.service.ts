@@ -1,0 +1,133 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectDataSource } from '@nestjs/typeorm';
+import { DataSource, In, QueryFailedError } from 'typeorm';
+import Stripe from 'stripe';
+import {
+  Order,
+  OrderStatus,
+  FulfillmentType,
+} from '../orders/entities/order.entity';
+import { OrderItem } from '../orders/entities/order-item.entity';
+import { Payment, PaymentStatus } from './entities/payment.entity';
+import { CartItem } from '../cart/entities/cart-item.entity';
+import { ProductVariant } from '../products/entities/product-variant.entity';
+
+interface PgDriverError {
+  code?: string;
+  constraint?: string;
+}
+
+// T057 — confirma el pago dentro de UNA transacción: INSERT Order → INSERT
+// Payment (constraint único = idempotencia ante reintentos del webhook) →
+// INSERT OrderItem por ítem (dispara trg_order_item_settle_inventory +
+// trg_cart_convert_on_order, data-model.md §Triggers, research.md §§4, 6).
+@Injectable()
+export class PaymentsService {
+  private readonly logger = new Logger(PaymentsService.name);
+
+  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+
+  async confirmCheckoutSession(
+    session: Stripe.Checkout.Session,
+  ): Promise<void> {
+    if (session.payment_status !== 'paid') {
+      // Sesión no pagada (expirada/cancelada) — no se crea Order, el carrito
+      // sigue intacto (FR-010). Nada que hacer.
+      return;
+    }
+
+    const metadata = session.metadata ?? {};
+    const cartId = metadata.cartId;
+    const userId = metadata.userId;
+    if (!cartId || !userId) {
+      this.logger.error(
+        `Checkout Session ${session.id} sin metadata cartId/userId — no se puede confirmar.`,
+      );
+      return;
+    }
+
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      const cartItems = await queryRunner.manager
+        .getRepository(CartItem)
+        .find({ where: { cartId } });
+
+      const variantIds = cartItems.map((item) => item.productVariantId);
+      const variants = variantIds.length
+        ? await queryRunner.manager
+            .getRepository(ProductVariant)
+            .find({ where: { id: In(variantIds) } })
+        : [];
+      const priceByVariantId = new Map(
+        variants.map((v) => [v.id, v.priceCents]),
+      );
+
+      const deliveryFeeCents = Number(metadata.deliveryFeeCents ?? '0');
+      const itemsTotalCents = cartItems.reduce(
+        (sum, item) =>
+          sum +
+          (priceByVariantId.get(item.productVariantId) ?? 0) * item.quantity,
+        0,
+      );
+
+      const order = await queryRunner.manager.getRepository(Order).save({
+        userId,
+        cartId,
+        fulfillmentType: metadata.fulfillmentType as FulfillmentType,
+        pickupLocationId: metadata.pickupLocationId || null,
+        deliveryFeeCents,
+        deliveryFormattedAddress: metadata.deliveryFormattedAddress || null,
+        deliveryLatitude: metadata.deliveryLatitude || null,
+        deliveryLongitude: metadata.deliveryLongitude || null,
+        couponCode: null,
+        discountCents: 0,
+        status: OrderStatus.PAID,
+        totalCents: itemsTotalCents + deliveryFeeCents,
+        currency: 'PEN',
+      });
+
+      await queryRunner.manager.getRepository(Payment).save({
+        orderId: order.id,
+        provider: 'stripe',
+        providerSessionId: session.id,
+        status: PaymentStatus.SUCCEEDED,
+        amountCents: session.amount_total ?? itemsTotalCents + deliveryFeeCents,
+      });
+
+      const orderItemRepo = queryRunner.manager.getRepository(OrderItem);
+      for (const item of cartItems) {
+        await orderItemRepo.save({
+          orderId: order.id,
+          productVariantId: item.productVariantId,
+          quantity: item.quantity,
+          unitPriceCents: priceByVariantId.get(item.productVariantId) ?? 0,
+        });
+      }
+
+      await queryRunner.commitTransaction();
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      if (this.isDuplicatePaymentError(error)) {
+        this.logger.log(
+          `Checkout Session ${session.id} ya procesada — reintento de webhook ignorado (idempotencia).`,
+        );
+        return;
+      }
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  private isDuplicatePaymentError(error: unknown): boolean {
+    if (!(error instanceof QueryFailedError)) return false;
+    const driverError = error.driverError as PgDriverError | undefined;
+    return (
+      driverError?.code === '23505' &&
+      driverError?.constraint === 'UQ_payment_provider_session_id'
+    );
+  }
+}
