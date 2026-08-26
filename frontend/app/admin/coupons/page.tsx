@@ -106,11 +106,9 @@ export default function AdminCouponsPage() {
   }
 
   useEffect(() => {
-    if (!isAdmin) {
-      setIsLoading(false);
-      return;
-    }
-    loadCoupons();
+    if (!isAdmin) return;
+    const timeoutId = setTimeout(() => loadCoupons(), 0);
+    return () => clearTimeout(timeoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin]);
 

@@ -29,7 +29,7 @@ TechStore/
 
 ## Modelo de datos (resumen)
 
-`User`, `Category`, `Product` + `ProductVariant`, `PickupLocation`, `Cart`/`CartItem`, `Order`/`OrderItem` (`fulfillmentType`: DELIVERY | PICKUP), `Coupon`, `Payment`, `WishlistItem`.
+`User`, `Category`, `Product` + `ProductVariant` + `ProductImage`, `PickupLocation`, `Cart`/`CartItem`/`StockHold`, `Order`/`OrderItem` (`fulfillmentType`: DELIVERY | PICKUP), `Payment`, `Coupon`/`CouponRedemption`, `Promotion`, `AuditLog`. (`WishlistItem` está en `data-model.md` pero fuera de alcance de esta implementación — ver Assumptions del spec.)
 
 ## Variables de entorno
 
@@ -38,9 +38,12 @@ TechStore/
 DATABASE_URL=postgresql://user:pass@ep-xxx.neon.tech/techstore?sslmode=require
 REDIS_URL=redis://default:password@host:port
 JWT_SECRET=
-JWT_EXPIRES_IN=1d
+JWT_EXPIRES_IN=15m
+REFRESH_TOKEN_TTL_DAYS=7
+GOOGLE_CLIENT_ID=
 STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
+STOCK_HOLD_TTL_MINUTES=15
 R2_ACCOUNT_ID=
 R2_ACCESS_KEY_ID=
 R2_SECRET_ACCESS_KEY=
@@ -48,6 +51,7 @@ R2_BUCKET=techstore-products
 R2_PUBLIC_URL=
 CORS_ORIGIN=http://localhost:3000
 PORT=3001
+NODE_ENV=development
 ```
 
 ### `frontend/.env.local`

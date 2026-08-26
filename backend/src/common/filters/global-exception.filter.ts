@@ -60,7 +60,13 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     }
 
     if (exception instanceof QueryFailedError) {
-      const translated = this.translatePostgresError(exception);
+      // TypeORM tipa QueryFailedError<T extends Error = Error>, pero el
+      // narrowing de `instanceof` sobre `exception: unknown` no siempre
+      // preserva ese default (posible desajuste de identidad de tipo entre
+      // instalaciones de `typeorm`) — doble aserción vía `unknown` en vez de
+      // silenciar la regla, ya que el tipo real SÍ es el correcto en runtime.
+      const queryFailedError = exception as unknown as QueryFailedError<Error>;
+      const translated = this.translatePostgresError(queryFailedError);
       if (translated) {
         const status = translated.getStatus();
         response.status(status).json(translated.getResponse());

@@ -43,12 +43,9 @@ export default function AdminCategoriesPage() {
   }
 
   useEffect(() => {
-    if (!isAdmin) {
-      setIsLoading(false);
-      return;
-    }
-    loadCategories();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!isAdmin) return;
+    const timeoutId = setTimeout(() => loadCategories(), 0);
+    return () => clearTimeout(timeoutId);
   }, [isAdmin]);
 
   function resetForm() {

@@ -68,8 +68,8 @@ export default function DeliveryPage() {
     // antes de mostrar isLoading en ese caso (ver checks de sessionStatus /
     // isDelivery más abajo), así que no hace falta tocar el estado aquí.
     if (!isDelivery || !session) return;
-    loadOrders(session.accessToken);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const timeoutId = setTimeout(() => loadOrders(session.accessToken), 0);
+    return () => clearTimeout(timeoutId);
   }, [isDelivery, session]);
 
   async function handleMarkDelivered(orderId: string) {

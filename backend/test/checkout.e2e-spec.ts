@@ -58,6 +58,12 @@ const deliveryBody = (fulfillmentType: 'DELIVERY' = 'DELIVERY') => ({
   },
 });
 
+// Conexión real a Neon Postgres (research.md — sin contenedores locales); el
+// arranque de Nest + reserveStock ahora también consulta v_product_effective_price
+// por ítem (FR-035, checkout.service.ts) — puede superar el timeout de hook
+// por defecto (5s) de Jest, igual que el resto de la suite e2e.
+jest.setTimeout(30_000);
+
 /**
  * T039/T040/T041 — checkout (US2, Principio III NON-NEGOTIABLE): stock
  * insuficiente al momento del checkout (no del add-to-cart), pago fallido con

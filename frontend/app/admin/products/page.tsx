@@ -680,26 +680,23 @@ export default function AdminProductsPage() {
   }
 
   useEffect(() => {
-    if (!canManage) {
-      setIsLoading(false);
-      return;
-    }
+    if (!canManage) return;
     getCategories()
       .then(setCategories)
       .catch(() => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManage]);
 
   useEffect(() => {
     if (!canManage) return;
-    loadList();
+    const timeoutId = setTimeout(() => loadList(), 0);
+    return () => clearTimeout(timeoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManage, page, q]);
 
   useEffect(() => {
     if (!editingProductId) {
-      setEditingProduct(null);
-      return;
+      const timeoutId = setTimeout(() => setEditingProduct(null), 0);
+      return () => clearTimeout(timeoutId);
     }
     let cancelled = false;
     getProduct(editingProductId).then((p) => {

@@ -22,8 +22,8 @@ export default function CartPage() {
 
   useEffect(() => {
     if (sessionStatus !== "authenticated") {
-      setIsLoading(false);
-      return;
+      const timeoutId = setTimeout(() => setIsLoading(false), 0);
+      return () => clearTimeout(timeoutId);
     }
     let cancelled = false;
     getCart(session.accessToken)

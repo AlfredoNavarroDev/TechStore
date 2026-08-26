@@ -10,7 +10,7 @@ import {
 import { OrderItem } from '../orders/entities/order-item.entity';
 import { Payment, PaymentStatus } from './entities/payment.entity';
 import { CartItem } from '../cart/entities/cart-item.entity';
-import { ProductVariant } from '../products/entities/product-variant.entity';
+import { ProductEffectivePriceView } from '../products/entities/product-effective-price.view';
 
 interface PgDriverError {
   code?: string;
@@ -55,14 +55,18 @@ export class PaymentsService {
         .getRepository(CartItem)
         .find({ where: { cartId } });
 
+      // FR-035 — el precio congelado en OrderItem.unitPriceCents debe reflejar
+      // la Promotion vigente (v_product_effective_price), no el precio base
+      // de ProductVariant (mismo criterio ya aplicado en checkout.service.ts
+      // al crear la Stripe Checkout Session).
       const variantIds = cartItems.map((item) => item.productVariantId);
-      const variants = variantIds.length
+      const effectivePrices = variantIds.length
         ? await queryRunner.manager
-            .getRepository(ProductVariant)
-            .find({ where: { id: In(variantIds) } })
+            .getRepository(ProductEffectivePriceView)
+            .find({ where: { productVariantId: In(variantIds) } })
         : [];
       const priceByVariantId = new Map(
-        variants.map((v) => [v.id, v.priceCents]),
+        effectivePrices.map((v) => [v.productVariantId, v.effectivePriceCents]),
       );
 
       const deliveryFeeCents = Number(metadata.deliveryFeeCents ?? '0');

@@ -52,37 +52,36 @@ export default function AuditLogPage() {
   const isAdmin = sessionStatus === "authenticated" && session?.role === "ADMIN";
 
   useEffect(() => {
-    if (!isAdmin) {
-      setIsLoading(false);
-      return;
-    }
+    if (!isAdmin) return;
     let cancelled = false;
-    setIsLoading(true);
-    setError(null);
-    getAuditLog(session.accessToken, {
-      entityType: entityType || undefined,
-      entityId: entityId || undefined,
-      actorUserId: actorUserId || undefined,
-      page,
-    })
-      .then((data) => {
-        if (!cancelled) {
-          setItems(data.items);
-          setTotal(data.total);
-        }
+    const timeoutId = setTimeout(() => {
+      setIsLoading(true);
+      setError(null);
+      getAuditLog(session.accessToken, {
+        entityType: entityType || undefined,
+        entityId: entityId || undefined,
+        actorUserId: actorUserId || undefined,
+        page,
       })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "No se pudo cargar el audit log.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
+        .then((data) => {
+          if (!cancelled) {
+            setItems(data.items);
+            setTotal(data.total);
+          }
+        })
+        .catch((err) => {
+          if (!cancelled) {
+            setError(err instanceof Error ? err.message : "No se pudo cargar el audit log.");
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setIsLoading(false);
+        });
+    }, 0);
     return () => {
       cancelled = true;
+      clearTimeout(timeoutId);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin, session, entityType, entityId, actorUserId, page]);
 
   function handleFilterSubmit(e: React.FormEvent) {

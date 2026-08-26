@@ -46,8 +46,8 @@ export default function OrdersPage() {
 
   useEffect(() => {
     if (sessionStatus !== "authenticated") {
-      setIsLoading(false);
-      return;
+      const timeoutId = setTimeout(() => setIsLoading(false), 0);
+      return () => clearTimeout(timeoutId);
     }
     let cancelled = false;
     getOrders(session.accessToken)

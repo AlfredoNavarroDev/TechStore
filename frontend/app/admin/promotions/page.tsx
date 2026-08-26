@@ -127,17 +127,15 @@ export default function AdminPromotionsPage() {
   }
 
   useEffect(() => {
-    if (!isAdmin) {
-      setIsLoading(false);
-      return;
-    }
-    loadPromotions();
+    if (!isAdmin) return;
+    const timeoutId = setTimeout(() => loadPromotions(), 0);
     getCategories()
       .then((data) => setCategories(data))
       .catch(() => {
         // No bloqueante: si falla, el <select> de categoría queda vacío y el
         // admin puede reintentar recargando la página.
       });
+    return () => clearTimeout(timeoutId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin]);
 

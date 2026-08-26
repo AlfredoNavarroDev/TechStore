@@ -2,10 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, Repository } from 'typeorm';
+import type Stripe from 'stripe';
 import { Cart, CartStatus } from './entities/cart.entity';
 import { CartItem } from './entities/cart-item.entity';
 import { StockHold } from './entities/stock-hold.entity';
 import { ProductVariant } from '../products/entities/product-variant.entity';
+import { ProductEffectivePriceView } from '../products/entities/product-effective-price.view';
 import { FulfillmentType } from '../orders/entities/order.entity';
 import { StripeService } from '../payments/stripe.service';
 import { CouponsService } from '../coupons/coupons.service';
@@ -97,7 +99,7 @@ export class CheckoutService {
     // El StockHold ya quedó reservado (research.md §3) — si Stripe falla acá,
     // el carrito nunca se toca (FR-010, "carrito intacto"); el hold expira solo
     // a los STOCK_HOLD_TTL_MINUTES si el usuario no reintenta el checkout.
-    let session;
+    let session: Stripe.Checkout.Session;
     try {
       session = await this.stripeService.createCheckoutSession({
         orderReference: cart.id,
@@ -225,10 +227,17 @@ export class CheckoutService {
           }),
         );
 
+        // FR-035 — el precio cobrado ya debe reflejar la Promotion vigente
+        // (v_product_effective_price, research.md §13), no el precio base.
+        const effectivePrice = await queryRunner.manager
+          .getRepository(ProductEffectivePriceView)
+          .findOne({ where: { productVariantId: variant.id } });
+
         priced.push({
           productVariantId: variant.id,
           name: variant.product.name,
-          unitPriceCents: variant.priceCents,
+          unitPriceCents:
+            effectivePrice?.effectivePriceCents ?? variant.priceCents,
           quantity: item.quantity,
         });
       }

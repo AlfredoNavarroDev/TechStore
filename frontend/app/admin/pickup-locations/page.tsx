@@ -43,12 +43,9 @@ export default function AdminPickupLocationsPage() {
   }
 
   useEffect(() => {
-    if (!isAdmin) {
-      setIsLoading(false);
-      return;
-    }
-    loadLocations();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!isAdmin) return;
+    const timeoutId = setTimeout(() => loadLocations(), 0);
+    return () => clearTimeout(timeoutId);
   }, [isAdmin]);
 
   function resetForm() {
