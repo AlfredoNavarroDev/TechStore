@@ -9,6 +9,7 @@ import {
   updateCartItem,
   type CartView,
 } from "@/lib/cart-client";
+import CouponInput from "./components/coupon-input";
 
 // Carrito autenticado (Postgres). El invitado (Redis/header) queda fuera de este alcance
 // porque el checkout exige login de todas formas.
@@ -156,17 +157,29 @@ export default function CartPage() {
       )}
 
       {!isEmpty && cart && (
-        <div className="mt-6 flex items-center justify-between border-t border-zinc-200 pt-4 dark:border-zinc-800">
-          <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-            Total: S/ {(cart.subtotalCents / 100).toFixed(2)}
-          </p>
-          <Link
-            href="/checkout"
-            className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
-          >
-            Continuar al checkout
-          </Link>
-        </div>
+        <>
+          <CouponInput cart={cart} accessToken={session.accessToken} onCartChange={setCart} />
+
+          <div className="mt-6 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            {cart.discountCents > 0 && (
+              <div className="space-y-1 text-sm text-zinc-500 dark:text-zinc-400">
+                <p>Subtotal: S/ {(cart.subtotalCents / 100).toFixed(2)}</p>
+                <p>Descuento: - S/ {(cart.discountCents / 100).toFixed(2)}</p>
+              </div>
+            )}
+            <div className="mt-2 flex items-center justify-between">
+              <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+                Total: S/ {((cart.subtotalCents - cart.discountCents) / 100).toFixed(2)}
+              </p>
+              <Link
+                href="/checkout"
+                className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
+              >
+                Continuar al checkout
+              </Link>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );

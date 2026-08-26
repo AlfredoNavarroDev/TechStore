@@ -8,6 +8,7 @@ import { StockHold } from './entities/stock-hold.entity';
 import { ProductVariant } from '../products/entities/product-variant.entity';
 import { FulfillmentType } from '../orders/entities/order.entity';
 import { StripeService } from '../payments/stripe.service';
+import { CouponsService } from '../coupons/coupons.service';
 import {
   CartEmptyException,
   DeliveryAddressRequiredException,
@@ -50,6 +51,7 @@ export class CheckoutService {
     private readonly cartItemRepository: Repository<CartItem>,
     private readonly config: ConfigService,
     private readonly stripeService: StripeService,
+    private readonly couponsService: CouponsService,
   ) {}
 
   async checkout(input: CheckoutInput): Promise<CheckoutResult> {
@@ -66,14 +68,31 @@ export class CheckoutService {
     }
 
     const priced = await this.reserveStock(cart.id, items);
-    const totalCents =
-      priced.reduce(
-        (sum, item) => sum + item.unitPriceCents * item.quantity,
-        0,
-      ) +
-      (input.fulfillmentType === FulfillmentType.DELIVERY
+    const itemsTotalCents = priced.reduce(
+      (sum, item) => sum + item.unitPriceCents * item.quantity,
+      0,
+    );
+    const deliveryFeeCents =
+      input.fulfillmentType === FulfillmentType.DELIVERY
         ? DELIVERY_FEE_CENTS
-        : 0);
+        : 0;
+
+    // T090 — revalida el cupón aplicado (T088) contra el subtotal actual: si
+    // dejó de ser válido entre la previsualización y este momento (venció, se
+    // agotó, bajó del mínimo), CouponInvalidException se propaga tal cual —
+    // mejor avisarle al usuario antes de cobrar que descartarlo en silencio.
+    // La redención real (incremento de used_count) recién ocurre al confirmar
+    // el pago vía trg_order_redeem_coupon (payments.service.ts).
+    const discountCents = cart.couponCode
+      ? (
+          await this.couponsService.previewForCart(
+            cart.couponCode,
+            input.userId,
+            itemsTotalCents,
+          )
+        ).discountCents
+      : 0;
+    const totalCents = itemsTotalCents - discountCents + deliveryFeeCents;
 
     // El StockHold ya quedó reservado (research.md §3) — si Stripe falla acá,
     // el carrito nunca se toca (FR-010, "carrito intacto"); el hold expira solo
@@ -87,11 +106,8 @@ export class CheckoutService {
           quantity: item.quantity,
           unitPriceCents: item.unitPriceCents,
         })),
-        deliveryFeeCents:
-          input.fulfillmentType === FulfillmentType.DELIVERY
-            ? DELIVERY_FEE_CENTS
-            : 0,
-        discountCents: 0,
+        deliveryFeeCents,
+        discountCents,
         successUrl: input.successUrl,
         cancelUrl: input.cancelUrl,
         metadata: {
@@ -103,10 +119,9 @@ export class CheckoutService {
             input.deliveryAddress?.formattedAddress ?? '',
           deliveryLatitude: input.deliveryAddress?.latitude?.toString() ?? '',
           deliveryLongitude: input.deliveryAddress?.longitude?.toString() ?? '',
-          deliveryFeeCents:
-            input.fulfillmentType === FulfillmentType.DELIVERY
-              ? String(DELIVERY_FEE_CENTS)
-              : '0',
+          deliveryFeeCents: String(deliveryFeeCents),
+          couponCode: cart.couponCode ?? '',
+          discountCents: String(discountCents),
           totalCents: String(totalCents),
         },
       });

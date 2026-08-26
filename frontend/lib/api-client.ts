@@ -22,6 +22,11 @@ export interface ProductVariant {
   // undefined solo si el backend no lo calculó (no debería pasar en
   // findAll/findById, que siempre lo adjuntan).
   effectiveStock?: number;
+  // Completado por ProductsService.attachEffectivePrice desde
+  // v_product_effective_price (precedencia PRODUCT > BRAND > CATEGORY de
+  // Promotion, research.md §13) — igual a priceCents si no hay ninguna
+  // promoción vigente aplicable. undefined solo si el backend no lo calculó.
+  effectivePriceCents?: number;
 }
 
 export interface Product {
@@ -478,6 +483,8 @@ export interface OrderItemView {
 
 export interface OrderView {
   id: string;
+  userId: string;
+  assignedDeliveryUserId: string | null;
   status: OrderStatus;
   fulfillmentType: FulfillmentType;
   deliveryFormattedAddress: string | null;
@@ -503,6 +510,212 @@ export async function getOrders(accessToken: string): Promise<OrderView[]> {
     );
   }
   return res.json() as Promise<OrderView[]>;
+}
+
+// T078 — ADMIN asigna repartidor a un pedido delivery (FR-022).
+export async function assignOrderDelivery(
+  accessToken: string,
+  orderId: string,
+  assignedDeliveryUserId: string,
+): Promise<OrderView> {
+  const res = await fetch(`${API_URL}/orders/${orderId}/assign`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ assignedDeliveryUserId }),
+  });
+  return parseAdminJson<OrderView>(res, "No se pudo asignar el repartidor");
+}
+
+// T079 — ADMIN (cualquier transición válida) o DELIVERY (solo
+// OUT_FOR_DELIVERY→DELIVERED en propios) actualiza el estado de un pedido.
+export async function updateOrderStatus(
+  accessToken: string,
+  orderId: string,
+  status: OrderStatus,
+): Promise<OrderView> {
+  const res = await fetch(`${API_URL}/orders/${orderId}/status`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ status }),
+  });
+  return parseAdminJson<OrderView>(res, "No se pudo actualizar el estado del pedido");
+}
+
+// T071 — GET /users?role= (ADMIN), usado para listar candidatos DELIVERY al
+// asignar un pedido.
+export interface PublicUser {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getUsers(
+  accessToken: string,
+  role?: string,
+): Promise<PublicUser[]> {
+  const qs = role ? `?role=${encodeURIComponent(role)}` : "";
+  const res = await fetch(`${API_URL}/users${qs}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  return parseAdminJson<PublicUser[]>(res, "No se pudo cargar la lista de usuarios");
+}
+
+// T089 — CRUD de cupones (ADMIN, US6). `code` único case-insensitive;
+// duplicado → 409 DUPLICATE_RESOURCE (mismo patrón que categorías/productos).
+export type CouponDiscountType = "PERCENTAGE" | "FIXED_AMOUNT";
+
+export interface Coupon {
+  id: string;
+  code: string;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  minOrderAmountCents: number | null;
+  maxTotalUses: number | null;
+  maxUsesPerUser: number | null;
+  usedCount: number;
+  validFrom: string;
+  validUntil: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCouponInput {
+  code: string;
+  discountType: CouponDiscountType;
+  discountValue: number;
+  minOrderAmountCents?: number | null;
+  maxTotalUses?: number | null;
+  maxUsesPerUser?: number | null;
+  validFrom: string;
+  validUntil: string;
+  active?: boolean;
+}
+
+export type UpdateCouponInput = Partial<CreateCouponInput>;
+
+export async function getCoupons(accessToken: string): Promise<Coupon[]> {
+  const res = await fetch(`${API_URL}/coupons`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  return parseAdminJson<Coupon[]>(res, "No se pudo cargar la lista de cupones");
+}
+
+export async function createCoupon(
+  accessToken: string,
+  input: CreateCouponInput,
+): Promise<Coupon> {
+  const res = await fetch(`${API_URL}/coupons`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(input),
+  });
+  return parseAdminJson<Coupon>(res, "No se pudo crear el cupón");
+}
+
+export async function updateCoupon(
+  accessToken: string,
+  id: string,
+  input: UpdateCouponInput,
+): Promise<Coupon> {
+  const res = await fetch(`${API_URL}/coupons/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(input),
+  });
+  return parseAdminJson<Coupon>(res, "No se pudo actualizar el cupón");
+}
+
+// T098 — CRUD de promociones (ADMIN, US7). Sin DELETE por diseño (se
+// desactiva con `active: false`, igual que Coupon).
+export type PromotionDiscountType = "PERCENTAGE" | "FIXED_AMOUNT";
+export type PromotionScopeType = "PRODUCT" | "BRAND" | "CATEGORY";
+
+export interface Promotion {
+  id: string;
+  name: string;
+  discountType: PromotionDiscountType;
+  discountValue: number;
+  scopeType: PromotionScopeType;
+  productId: string | null;
+  brand: string | null;
+  categoryId: string | null;
+  validFrom: string;
+  validUntil: string;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreatePromotionInput {
+  name: string;
+  discountType: PromotionDiscountType;
+  discountValue: number;
+  scopeType: PromotionScopeType;
+  productId?: string;
+  brand?: string;
+  categoryId?: string;
+  validFrom: string;
+  validUntil: string;
+  active?: boolean;
+}
+
+export type UpdatePromotionInput = Partial<CreatePromotionInput>;
+
+export async function getPromotions(accessToken: string): Promise<Promotion[]> {
+  const res = await fetch(`${API_URL}/promotions`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  return parseAdminJson<Promotion[]>(res, "No se pudo cargar la lista de promociones");
+}
+
+export async function createPromotion(
+  accessToken: string,
+  input: CreatePromotionInput,
+): Promise<Promotion> {
+  const res = await fetch(`${API_URL}/promotions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(input),
+  });
+  return parseAdminJson<Promotion>(res, "No se pudo crear la promoción");
+}
+
+export async function updatePromotion(
+  accessToken: string,
+  id: string,
+  input: UpdatePromotionInput,
+): Promise<Promotion> {
+  const res = await fetch(`${API_URL}/promotions/${id}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(input),
+  });
+  return parseAdminJson<Promotion>(res, "No se pudo actualizar la promoción");
 }
 
 // T076 — audit log de acciones con privilegio elevado (solo ADMIN, FR-036).

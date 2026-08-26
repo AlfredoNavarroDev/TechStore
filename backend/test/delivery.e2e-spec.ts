@@ -138,8 +138,7 @@ describe('Delivery — assign & status (e2e)', () => {
       cartRepo.create({ userId: params.userId, status: CartStatus.ACTIVE }),
     );
 
-    const fulfillmentType =
-      params.fulfillmentType ?? FulfillmentType.DELIVERY;
+    const fulfillmentType = params.fulfillmentType ?? FulfillmentType.DELIVERY;
     const isPickup = fulfillmentType === FulfillmentType.PICKUP;
 
     const orderRepo = dataSource.getRepository(Order);
@@ -170,7 +169,11 @@ describe('Delivery — assign & status (e2e)', () => {
   it('PATCH /orders/:id/assign: ADMIN asigna un repartidor válido (rol DELIVERY) → 200 con OrderView', async () => {
     const customer = await registerUser();
     const admin = await registerUser();
-    const adminToken = await setRoleAndLogin(admin.email, admin.userId, 'ADMIN');
+    const adminToken = await setRoleAndLogin(
+      admin.email,
+      admin.userId,
+      'ADMIN',
+    );
     const delivery = await registerUser();
     await setRoleAndLogin(delivery.email, delivery.userId, 'DELIVERY');
     const order = await seedOrder({ userId: customer.userId });
@@ -189,7 +192,11 @@ describe('Delivery — assign & status (e2e)', () => {
   it('PATCH /orders/:id/assign: ADMIN intenta asignar a un usuario que NO tiene rol DELIVERY → 400', async () => {
     const customer = await registerUser();
     const admin = await registerUser();
-    const adminToken = await setRoleAndLogin(admin.email, admin.userId, 'ADMIN');
+    const adminToken = await setRoleAndLogin(
+      admin.email,
+      admin.userId,
+      'ADMIN',
+    );
     const notDelivery = await registerUser(); // rol USER por defecto
     const order = await seedOrder({ userId: customer.userId });
 
@@ -220,7 +227,11 @@ describe('Delivery — assign & status (e2e)', () => {
   it('PATCH /orders/:id/status: ADMIN puede avanzar PAID→PREPARING → 200', async () => {
     const customer = await registerUser();
     const admin = await registerUser();
-    const adminToken = await setRoleAndLogin(admin.email, admin.userId, 'ADMIN');
+    const adminToken = await setRoleAndLogin(
+      admin.email,
+      admin.userId,
+      'ADMIN',
+    );
     const order = await seedOrder({
       userId: customer.userId,
       status: OrderStatus.PAID,
@@ -292,7 +303,11 @@ describe('Delivery — assign & status (e2e)', () => {
       'DELIVERY',
     );
     const otherDelivery = await registerUser();
-    await setRoleAndLogin(otherDelivery.email, otherDelivery.userId, 'DELIVERY');
+    await setRoleAndLogin(
+      otherDelivery.email,
+      otherDelivery.userId,
+      'DELIVERY',
+    );
 
     const order = await seedOrder({
       userId: customer.userId,

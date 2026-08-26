@@ -4,6 +4,7 @@ import { Product } from './entities/product.entity';
 import { ProductVariant } from './entities/product-variant.entity';
 import { ProductImage } from './entities/product-image.entity';
 import { ProductEffectiveStockView } from './entities/product-effective-stock.view';
+import { ProductEffectivePriceView } from './entities/product-effective-price.view';
 import { ProductsService } from './products.service';
 import { ProductsController } from './products.controller';
 import { ProductImagesController } from './product-images.controller';
@@ -17,6 +18,7 @@ import { RemoteStorageService } from './remote-storage.service';
       ProductVariant,
       ProductImage,
       ProductEffectiveStockView,
+      ProductEffectivePriceView,
     ]),
   ],
   controllers: [ProductsController, ProductImagesController],

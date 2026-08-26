@@ -24,4 +24,11 @@ export class Cart {
     default: CartStatus.ACTIVE,
   })
   status: CartStatus;
+
+  // T088 — código de cupón aplicado en previsualización (migración Coupons,
+  // T086). Se copia a Order.couponCode recién al confirmar el pago
+  // (checkout.service.ts/payments.service.ts, T090) — hasta entonces no
+  // reserva ningún uso, solo condiciona el descuento mostrado en el carrito.
+  @Column({ type: 'varchar', length: 50, name: 'coupon_code', nullable: true })
+  couponCode: string | null;
 }

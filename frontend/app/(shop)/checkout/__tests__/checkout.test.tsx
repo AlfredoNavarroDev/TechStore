@@ -22,6 +22,8 @@ vi.mock("@/lib/cart-client", () => ({
     guest: false,
     items: [],
     subtotalCents: 0,
+    couponCode: null,
+    discountCents: 0,
   }),
 }));
 

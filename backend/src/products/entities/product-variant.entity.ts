@@ -35,4 +35,9 @@ export class ProductVariant {
   // No persistido — completado en ProductsService desde v_product_effective_stock
   // (stockQuantity - holds activos, research.md §3). undefined si no se calculó.
   effectiveStock?: number;
+
+  // No persistido — completado en ProductsService desde v_product_effective_price
+  // (precedencia PRODUCT > BRAND > CATEGORY, research.md §13). Igual a priceCents
+  // si no hay ninguna Promotion vigente aplicable.
+  effectivePriceCents?: number;
 }

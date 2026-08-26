@@ -14,6 +14,8 @@ export interface CartView {
   guest: boolean;
   items: CartItemView[];
   subtotalCents: number;
+  couponCode: string | null;
+  discountCents: number;
 }
 
 async function parseCartResponse(res: Response): Promise<CartView> {
@@ -66,6 +68,29 @@ export async function updateCartItem(
 
 export async function removeCartItem(accessToken: string, itemId: string): Promise<CartView> {
   const res = await fetch(`${API_URL}/cart/items/${itemId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  return parseCartResponse(res);
+}
+
+// T088 — aplica/quita un cupón sobre el carrito autenticado (previsualización,
+// sin reservar uso; el motivo de rechazo llega en `message`, ej. "Este cupón
+// ya venció.").
+export async function applyCoupon(accessToken: string, code: string): Promise<CartView> {
+  const res = await fetch(`${API_URL}/cart/coupon`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ code }),
+  });
+  return parseCartResponse(res);
+}
+
+export async function removeCoupon(accessToken: string): Promise<CartView> {
+  const res = await fetch(`${API_URL}/cart/coupon`, {
     method: "DELETE",
     headers: { Authorization: `Bearer ${accessToken}` },
   });

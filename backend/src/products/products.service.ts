@@ -4,6 +4,7 @@ import { In, Repository } from 'typeorm';
 import { Product } from './entities/product.entity';
 import { ProductVariant } from './entities/product-variant.entity';
 import { ProductEffectiveStockView } from './entities/product-effective-stock.view';
+import { ProductEffectivePriceView } from './entities/product-effective-price.view';
 import { FindProductsDto } from './dto/find-products.dto';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
@@ -28,6 +29,8 @@ export class ProductsService {
     private readonly productVariantRepository: Repository<ProductVariant>,
     @InjectRepository(ProductEffectiveStockView)
     private readonly effectiveStockRepository: Repository<ProductEffectiveStockView>,
+    @InjectRepository(ProductEffectivePriceView)
+    private readonly effectivePriceRepository: Repository<ProductEffectivePriceView>,
   ) {}
 
   // T050 — completa variant.effectiveStock desde v_product_effective_stock
@@ -45,6 +48,27 @@ export class ProductsService {
       for (const variant of product.variants) {
         variant.effectiveStock =
           byVariantId.get(variant.id)?.effectiveStock ?? variant.stockQuantity;
+      }
+    }
+  }
+
+  // T097 — completa variant.effectivePriceCents desde v_product_effective_price
+  // (precedencia PRODUCT > BRAND > CATEGORY, research.md §13) para los
+  // productos ya cargados.
+  private async attachEffectivePrice(products: Product[]): Promise<void> {
+    const variantIds = products.flatMap((p) => p.variants.map((v) => v.id));
+    if (variantIds.length === 0) return;
+
+    const rows = await this.effectivePriceRepository.find({
+      where: { productVariantId: In(variantIds) },
+    });
+    const byVariantId = new Map(rows.map((row) => [row.productVariantId, row]));
+
+    for (const product of products) {
+      for (const variant of product.variants) {
+        variant.effectivePriceCents =
+          byVariantId.get(variant.id)?.effectivePriceCents ??
+          variant.priceCents;
       }
     }
   }
@@ -95,6 +119,7 @@ export class ProductsService {
       .filter((item): item is Product => item !== undefined);
 
     await this.attachEffectiveStock(data);
+    await this.attachEffectivePrice(data);
     return { data, page, pageSize: PAGE_SIZE, total };
   }
 
@@ -106,6 +131,7 @@ export class ProductsService {
     if (!product) return null;
     product.images.sort((a, b) => a.position - b.position);
     await this.attachEffectiveStock([product]);
+    await this.attachEffectivePrice([product]);
     return product;
   }
 

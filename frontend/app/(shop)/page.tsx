@@ -61,9 +61,25 @@ export default async function CatalogPage({
         <ul className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
           {products.data.map((product) => {
             const thumbnail = product.images[0];
-            const fromPriceCents = product.variants.length
-              ? Math.min(...product.variants.map((v) => v.priceCents))
+            // T099 — "desde" se calcula sobre el precio efectivo (con
+            // promoción aplicada si corresponde), no sobre priceCents.
+            const cheapestVariant = product.variants.length
+              ? product.variants.reduce((min, v) =>
+                  (v.effectivePriceCents ?? v.priceCents) <
+                  (min.effectivePriceCents ?? min.priceCents)
+                    ? v
+                    : min,
+                )
               : null;
+            const fromPriceCents = cheapestVariant
+              ? (cheapestVariant.effectivePriceCents ?? cheapestVariant.priceCents)
+              : null;
+            const fromBasePriceCents = cheapestVariant?.priceCents ?? null;
+            const hasDiscount =
+              cheapestVariant !== null &&
+              fromBasePriceCents !== null &&
+              fromPriceCents !== null &&
+              fromPriceCents < fromBasePriceCents;
 
             return (
               <li key={product.id}>
@@ -93,9 +109,22 @@ export default async function CatalogPage({
                     {product.name}
                   </h2>
                   {fromPriceCents !== null && (
-                    <p className="mt-1 text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                      Desde S/ {(fromPriceCents / 100).toFixed(2)}
-                    </p>
+                    <div className="mt-1 flex items-baseline gap-2">
+                      {hasDiscount && fromBasePriceCents !== null && (
+                        <span className="text-xs text-zinc-400 line-through dark:text-zinc-500">
+                          S/ {(fromBasePriceCents / 100).toFixed(2)}
+                        </span>
+                      )}
+                      <p
+                        className={`text-sm font-semibold ${
+                          hasDiscount
+                            ? "text-red-600 dark:text-red-500"
+                            : "text-zinc-900 dark:text-zinc-50"
+                        }`}
+                      >
+                        Desde S/ {(fromPriceCents / 100).toFixed(2)}
+                      </p>
+                    </div>
                   )}
                 </Link>
               </li>

@@ -149,10 +149,24 @@ export default function CheckoutPage() {
             ))}
           </ul>
 
-          <div className="mt-6 flex items-center justify-between border-t border-zinc-200 pt-4 dark:border-zinc-800">
-            <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-              Subtotal: S/ {(cart!.subtotalCents / 100).toFixed(2)}
-            </p>
+          <div className="mt-6 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+            {cart!.discountCents > 0 ? (
+              <div className="space-y-1">
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                  Subtotal: S/ {(cart!.subtotalCents / 100).toFixed(2)}
+                </p>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                  Descuento ({cart!.couponCode}): - S/ {(cart!.discountCents / 100).toFixed(2)}
+                </p>
+                <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+                  Total: S/ {((cart!.subtotalCents - cart!.discountCents) / 100).toFixed(2)}
+                </p>
+              </div>
+            ) : (
+              <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
+                Subtotal: S/ {(cart!.subtotalCents / 100).toFixed(2)}
+              </p>
+            )}
           </div>
 
           <DeliveryMap onAddressChange={setAddress} />

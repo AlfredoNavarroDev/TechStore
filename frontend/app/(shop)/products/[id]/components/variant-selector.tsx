@@ -68,9 +68,29 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
         ))}
       </div>
 
-      <p className="mt-4 text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
-        S/ {(selected.priceCents / 100).toFixed(2)}
-      </p>
+      {(() => {
+        const effectivePriceCents = selected.effectivePriceCents ?? selected.priceCents;
+        const hasDiscount = effectivePriceCents < selected.priceCents;
+
+        if (!hasDiscount) {
+          return (
+            <p className="mt-4 text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
+              S/ {(selected.priceCents / 100).toFixed(2)}
+            </p>
+          );
+        }
+
+        return (
+          <div className="mt-4 flex items-baseline gap-3">
+            <span className="text-lg text-zinc-400 line-through dark:text-zinc-500">
+              S/ {(selected.priceCents / 100).toFixed(2)}
+            </span>
+            <p className="text-2xl font-semibold text-red-600 dark:text-red-500">
+              S/ {(effectivePriceCents / 100).toFixed(2)}
+            </p>
+          </div>
+        );
+      })()}
       <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
         {selected.stockQuantity > 0
           ? `${selected.stockQuantity} en stock`

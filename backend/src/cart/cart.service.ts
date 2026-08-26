@@ -7,7 +7,11 @@ import { CartItem } from './entities/cart-item.entity';
 import { ProductVariant } from '../products/entities/product-variant.entity';
 import { ProductEffectiveStockView } from '../products/entities/product-effective-stock.view';
 import { RedisService } from '../cache/redis.service';
-import { InsufficientStockException } from '../common/exceptions/domain-exceptions';
+import {
+  CartEmptyException,
+  InsufficientStockException,
+} from '../common/exceptions/domain-exceptions';
+import { CouponsService } from '../coupons/coupons.service';
 
 // Carrito de invitado en Redis (research.md §3, "alcance de Redis") — TTL de
 // sesión, no los 15 min de StockHold (eso es solo en checkout, autenticado).
@@ -37,6 +41,8 @@ export interface CartView {
   guest: boolean;
   items: CartItemView[];
   subtotalCents: number;
+  couponCode: string | null;
+  discountCents: number;
 }
 
 @Injectable()
@@ -51,6 +57,7 @@ export class CartService {
     @InjectRepository(ProductEffectiveStockView)
     private readonly effectiveStockRepository: Repository<ProductEffectiveStockView>,
     private readonly redis: RedisService,
+    private readonly couponsService: CouponsService,
   ) {}
 
   async getOrCreateActiveCart(userId: string): Promise<Cart> {
@@ -217,6 +224,50 @@ export class CartService {
     return this.buildDbCartView(cart);
   }
 
+  /**
+   * T088 — previsualiza y aplica un cupón al carrito autenticado (guest no
+   * soportado: checkout siempre requiere cuenta, FR-021, así que no tiene
+   * sentido persistir un cupón en un carrito que nunca va a hacer checkout).
+   * Propaga CouponInvalidException/NotFoundException de CouponsService tal
+   * cual — el motivo específico (EXPIRED/INACTIVE/etc.) es lo que el frontend
+   * necesita mostrar (FR-029).
+   */
+  async applyCoupon(userId: string, code: string): Promise<CartView> {
+    const cart = await this.getOrCreateActiveCart(userId);
+    const items = await this.cartItemRepository.find({
+      where: { cartId: cart.id },
+    });
+    if (items.length === 0) {
+      throw new CartEmptyException();
+    }
+    const views = await this.resolveItemViews(
+      items.map((i) => ({
+        id: i.id,
+        productVariantId: i.productVariantId,
+        quantity: i.quantity,
+      })),
+    );
+    const subtotalCents = views.reduce(
+      (sum, item) => sum + item.unitPriceCents * item.quantity,
+      0,
+    );
+    const preview = await this.couponsService.previewForCart(
+      code,
+      userId,
+      subtotalCents,
+    );
+    cart.couponCode = preview.code;
+    await this.cartRepository.save(cart);
+    return this.buildDbCartView(cart);
+  }
+
+  async removeCoupon(userId: string): Promise<CartView> {
+    const cart = await this.getOrCreateActiveCart(userId);
+    cart.couponCode = null;
+    await this.cartRepository.save(cart);
+    return this.buildDbCartView(cart);
+  }
+
   private async assertEffectiveStock(
     productVariantId: string,
     desiredQuantity: number,
@@ -240,14 +291,38 @@ export class CartService {
         quantity: i.quantity,
       })),
     );
+    const subtotalCents = views.reduce(
+      (sum, item) => sum + item.unitPriceCents * item.quantity,
+      0,
+    );
+
+    let couponCode: string | null = null;
+    let discountCents = 0;
+    if (cart.couponCode && cart.userId) {
+      try {
+        const preview = await this.couponsService.previewForCart(
+          cart.couponCode,
+          cart.userId,
+          subtotalCents,
+        );
+        couponCode = preview.code;
+        discountCents = preview.discountCents;
+      } catch {
+        // El cupón dejó de ser válido (venció, se desactivó, o el carrito bajó
+        // del mínimo tras sacar ítems) — se limpia solo en vez de romper la
+        // lectura del carrito con un error a mitad de la navegación.
+        cart.couponCode = null;
+        await this.cartRepository.save(cart);
+      }
+    }
+
     return {
       id: cart.id,
       guest: false,
       items: views,
-      subtotalCents: views.reduce(
-        (sum, item) => sum + item.unitPriceCents * item.quantity,
-        0,
-      ),
+      subtotalCents,
+      couponCode,
+      discountCents,
     };
   }
 
@@ -270,6 +345,10 @@ export class CartService {
         (sum, item) => sum + item.unitPriceCents * item.quantity,
         0,
       ),
+      // Cupones son solo para carrito autenticado (checkout siempre requiere
+      // cuenta, FR-021) — el invitado nunca tiene uno que mostrar.
+      couponCode: null,
+      discountCents: 0,
     };
   }
 

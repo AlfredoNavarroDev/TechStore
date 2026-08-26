@@ -7,9 +7,11 @@ import { ProductVariant } from '../products/entities/product-variant.entity';
 import { ProductEffectiveStockView } from '../products/entities/product-effective-stock.view';
 import { CartService } from './cart.service';
 import { CartController } from './cart.controller';
+import { CartCouponController } from './coupon.controller';
 import { CheckoutService } from './checkout.service';
 import { CheckoutController } from './checkout.controller';
 import { PaymentsModule } from '../payments/payments.module';
+import { CouponsModule } from '../coupons/coupons.module';
 
 @Module({
   imports: [
@@ -21,8 +23,9 @@ import { PaymentsModule } from '../payments/payments.module';
       ProductEffectiveStockView,
     ]),
     PaymentsModule,
+    CouponsModule,
   ],
-  controllers: [CartController, CheckoutController],
+  controllers: [CartController, CartCouponController, CheckoutController],
   providers: [CartService, CheckoutService],
   exports: [CartService],
 })

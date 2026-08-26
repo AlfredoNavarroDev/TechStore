@@ -66,6 +66,8 @@ export class PaymentsService {
       );
 
       const deliveryFeeCents = Number(metadata.deliveryFeeCents ?? '0');
+      const discountCents = Number(metadata.discountCents ?? '0');
+      const couponCode = metadata.couponCode || null;
       const itemsTotalCents = cartItems.reduce(
         (sum, item) =>
           sum +
@@ -73,6 +75,12 @@ export class PaymentsService {
         0,
       );
 
+      // T090 — couponCode viajó en la metadata de la Checkout Session
+      // (checkout.service.ts) ya revalidado; al insertarse acá con el código
+      // presente, trg_order_redeem_coupon (migración Coupons) hace la
+      // redención atómica (incrementa Coupon.usedCount + inserta
+      // CouponRedemption) — o la salta en silencio si el cupón se agotó justo
+      // en esta ventana, sin abortar el Order (data-model.md §Triggers).
       const order = await queryRunner.manager.getRepository(Order).save({
         userId,
         cartId,
@@ -82,10 +90,10 @@ export class PaymentsService {
         deliveryFormattedAddress: metadata.deliveryFormattedAddress || null,
         deliveryLatitude: metadata.deliveryLatitude || null,
         deliveryLongitude: metadata.deliveryLongitude || null,
-        couponCode: null,
-        discountCents: 0,
+        couponCode,
+        discountCents,
         status: OrderStatus.PAID,
-        totalCents: itemsTotalCents + deliveryFeeCents,
+        totalCents: itemsTotalCents - discountCents + deliveryFeeCents,
         currency: 'PEN',
       });
 

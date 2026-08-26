@@ -197,8 +197,8 @@ inmediato en catálogo; como `USER`/`DELIVERY`, verificar 403.
 - [X] T071 [US4] `GET /api/v1/users?role=` (`ADMIN`, para asignar `DELIVERY`) en `backend/src/users/users.controller.ts`
 - [X] T072 [US4] Migración: view `v_order_summary` en `backend/src/database/migrations/` (data-model.md §Vistas)
 - [X] T073 [US4] Endpoint `GET /api/v1/audit-log?entityType=&entityId=&actorUserId=&page=` (`ADMIN`) en `backend/src/audit/audit.controller.ts` (FR-036)
-- [ ] T074 [US4] Panel admin: gestión de productos/variantes/stock en `frontend/app/admin/products/page.tsx`
-- [ ] T074A [US4] Componente de upload de fotos (pide presign a T069A → `PUT` directo a R2 → confirma con T069B; drag-and-drop de orden) en `frontend/app/admin/products/components/image-upload.tsx`, integrado en T074
+- [X] T074 [US4] Panel admin: gestión de productos/variantes/stock en `frontend/app/admin/products/page.tsx`
+- [X] T074A [US4] Componente de upload de fotos (pide presign a T069A → `PUT` directo a R2 → confirma con T069B; drag-and-drop de orden) en `frontend/app/admin/products/components/image-upload.tsx`, integrado en T074
 - [X] T075 [US4] Panel admin: gestión de categorías y sucursales en `frontend/app/admin/categories/page.tsx`, `frontend/app/admin/pickup-locations/page.tsx`
 - [X] T076 [US4] Panel admin: vista de audit log en `frontend/app/admin/audit-log/page.tsx`
 
@@ -215,14 +215,14 @@ cliente ve el cambio reflejado.
 
 ### Tests for User Story 5 ⚠️ NON-NEGOTIABLE (Principio III — fulfillment)
 
-- [ ] T077 [P] [US5] Test Supertest: `DELIVERY` no puede ver/actualizar pedidos no asignados o de tipo `PICKUP` → `OrderAccessDeniedException`, en `backend/test/delivery.e2e-spec.ts`
+- [X] T077 [P] [US5] Test Supertest: `DELIVERY` no puede ver/actualizar pedidos no asignados o de tipo `PICKUP` → `OrderAccessDeniedException`, en `backend/test/delivery.e2e-spec.ts` — 10/10 pasando contra Neon
 
 ### Implementation for User Story 5
 
-- [ ] T078 [US5] `PATCH /api/v1/orders/:id/assign` (`ADMIN`) con `@Audited('Order')` en `backend/src/orders/orders.controller.ts`/`orders.service.ts` (FR-022)
-- [ ] T079 [US5] `PATCH /api/v1/orders/:id/status` (`ADMIN` cualquier transición; `DELIVERY` solo `OUT_FOR_DELIVERY→DELIVERED` en propios, fuera de eso → `OrderAccessDeniedException`) con `@Audited('Order')` en `orders.controller.ts`/`orders.service.ts` (FR-017, FR-018, máquina de estados en data-model.md)
-- [ ] T080 [US5] Panel `ADMIN`: asignar repartidor a pedidos delivery en `frontend/app/admin/orders/page.tsx`
-- [ ] T081 [US5] Panel `DELIVERY`: lista de pedidos asignados + actualizar estado en `frontend/app/delivery/page.tsx`
+- [X] T078 [US5] `PATCH /api/v1/orders/:id/assign` (`ADMIN`) con `@Audited('Order')` en `backend/src/orders/orders.controller.ts`/`orders.service.ts` (FR-022)
+- [X] T079 [US5] `PATCH /api/v1/orders/:id/status` (`ADMIN` cualquier transición; `DELIVERY` solo `OUT_FOR_DELIVERY→DELIVERED` en propios, fuera de eso → `OrderAccessDeniedException`) con `@Audited('Order')` en `orders.controller.ts`/`orders.service.ts` (FR-017, FR-018, máquina de estados en data-model.md)
+- [X] T080 [US5] Panel `ADMIN`: asignar repartidor a pedidos delivery en `frontend/app/admin/orders/page.tsx`
+- [X] T081 [US5] Panel `DELIVERY`: lista de pedidos asignados + actualizar estado en `frontend/app/delivery/page.tsx`
 
 **Checkpoint**: ciclo de vida completo del pedido, todos los roles operativos
 
@@ -237,20 +237,20 @@ no puede volver a usarlo.
 
 ### Tests for User Story 6
 
-- [ ] T082 [P] [US6] Test e2e: dos requests concurrentes redimiendo el último uso de un cupón → solo uno lo obtiene (research.md §§8, 12) en `backend/test/coupons.e2e-spec.ts`
-- [ ] T083 [P] [US6] Test Supertest: cupón expirado/desactivado/bajo mínimo → `CouponInvalidException` con motivo específico (FR-029) en `backend/test/coupons.e2e-spec.ts`
+- [X] T082 [P] [US6] Test e2e: dos requests concurrentes redimiendo el último uso de un cupón → solo uno lo obtiene (research.md §§8, 12) en `backend/test/coupons.e2e-spec.ts` — 4/4 pasando contra Neon
+- [X] T083 [P] [US6] Test Supertest: cupón expirado/desactivado/bajo mínimo → `CouponInvalidException` con motivo específico (FR-029) en `backend/test/coupons.e2e-spec.ts`
 
 ### Implementation for User Story 6
 
-- [ ] T084 [P] [US6] Crear entidad `Coupon` en `backend/src/coupons/entities/coupon.entity.ts` (data-model.md §Coupon)
-- [ ] T085 [P] [US6] Crear entidad `CouponRedemption` en `backend/src/coupons/entities/coupon-redemption.entity.ts` (data-model.md §CouponRedemption)
-- [ ] T086 [US6] Migración: tablas `coupon`, `coupon_redemption` + índice `idx_coupon_redemption_coupon_user` + `CHECK chk_coupon_usage` en `backend/src/database/migrations/`
-- [ ] T087 [US6] Migración: función + trigger `trg_order_redeem_coupon` (`UPDATE` condicional atómico, cubre límite total y por usuario) en `backend/src/database/migrations/` (data-model.md §Triggers, research.md §12)
-- [ ] T088 [US6] `POST/DELETE /api/v1/cart/coupon` (previsualización, sin reservar uso; motivo de rechazo → `CouponInvalidException(reason)`) en `backend/src/coupons/coupons.controller.ts`/`coupons.service.ts`
-- [ ] T089 [US6] `POST/PATCH/GET /api/v1/coupons` (`ADMIN`) con `@Audited('Coupon')` en `coupons.controller.ts` — código duplicado → `DuplicateResourceException`
-- [ ] T090 [US6] Actualizar `CheckoutService`/webhook (T054, T057) para pasar `couponCode` al `INSERT Order` (dispara `trg_order_redeem_coupon`) en `backend/src/cart/checkout.service.ts`
-- [ ] T091 [US6] Campo de código de cupón en carrito/checkout en `frontend/app/(shop)/cart/components/coupon-input.tsx`
-- [ ] T092 [US6] Panel admin: gestión de cupones en `frontend/app/admin/coupons/page.tsx`
+- [X] T084 [P] [US6] Crear entidad `Coupon` en `backend/src/coupons/entities/coupon.entity.ts` (data-model.md §Coupon)
+- [X] T085 [P] [US6] Crear entidad `CouponRedemption` en `backend/src/coupons/entities/coupon-redemption.entity.ts` (data-model.md §CouponRedemption)
+- [X] T086 [US6] Migración: tablas `coupon`, `coupon_redemption` + índice `idx_coupon_redemption_coupon_user` + `CHECK chk_coupon_usage` en `backend/src/database/migrations/` — ejecutada contra Neon (2026-08-25)
+- [X] T087 [US6] Migración: función + trigger `trg_order_redeem_coupon` (`UPDATE` condicional atómico, cubre límite total y por usuario) en `backend/src/database/migrations/` (data-model.md §Triggers, research.md §12)
+- [X] T088 [US6] `POST/DELETE /api/v1/cart/coupon` (previsualización, sin reservar uso; motivo de rechazo → `CouponInvalidException(reason)`) en `backend/src/coupons/coupons.controller.ts`/`coupons.service.ts` — implementado en `backend/src/cart/coupon.controller.ts` (mismo path `cart`, no puede compartir clase `@Controller` con `coupons.controller.ts` que usa path `coupons`)
+- [X] T089 [US6] `POST/PATCH/GET /api/v1/coupons` (`ADMIN`) con `@Audited('Coupon')` en `coupons.controller.ts` — código duplicado → `DuplicateResourceException`
+- [X] T090 [US6] Actualizar `CheckoutService`/webhook (T054, T057) para pasar `couponCode` al `INSERT Order` (dispara `trg_order_redeem_coupon`) en `backend/src/cart/checkout.service.ts`
+- [X] T091 [US6] Campo de código de cupón en carrito/checkout en `frontend/app/(shop)/cart/components/coupon-input.tsx`
+- [X] T092 [US6] Panel admin: gestión de cupones en `frontend/app/admin/coupons/page.tsx`
 
 **Checkpoint**: cupones funcionando sin exponer sobre-redención bajo concurrencia
 
@@ -266,17 +266,17 @@ catálogo; crear una más específica por producto y verificar que esa gana.
 
 ### Tests for User Story 7
 
-- [ ] T093 [P] [US7] Test Supertest: precedencia producto > marca > categoría en `v_product_effective_price` en `backend/test/promotions.e2e-spec.ts`
+- [X] T093 [P] [US7] Test Supertest: precedencia producto > marca > categoría en `v_product_effective_price` en `backend/test/promotions.e2e-spec.ts` — 4/4 pasando contra Neon, incluye caso donde PRODUCT gana con el descuento más chico de los tres
 
 ### Implementation for User Story 7
 
-- [ ] T094 [P] [US7] Crear entidad `Promotion` en `backend/src/promotions/entities/promotion.entity.ts` (data-model.md §Promotion)
-- [ ] T095 [US7] Migración: tabla `promotion` + índices parciales `idx_promotion_product`, `idx_promotion_brand`, `idx_promotion_category` en `backend/src/database/migrations/`
-- [ ] T096 [US7] Migración: view `v_product_effective_price` (precedencia + desempate por mayor descuento) en `backend/src/database/migrations/` (research.md §13)
-- [ ] T097 [US7] Actualizar `ProductsService` (T035) para exponer `effectivePrice` desde `v_product_effective_price` en `backend/src/products/products.service.ts`
-- [ ] T098 [US7] `POST/PATCH/GET /api/v1/promotions` (`ADMIN`) con `@Audited('Promotion')` en `backend/src/promotions/promotions.controller.ts`
-- [ ] T099 [US7] Mostrar precio base tachado + precio efectivo en catálogo/detalle en `frontend/app/(shop)/page.tsx`, `frontend/app/(shop)/products/[id]/page.tsx`
-- [ ] T100 [US7] Panel admin: gestión de promociones en `frontend/app/admin/promotions/page.tsx`
+- [X] T094 [P] [US7] Crear entidad `Promotion` en `backend/src/promotions/entities/promotion.entity.ts` (data-model.md §Promotion)
+- [X] T095 [US7] Migración: tabla `promotion` + índices parciales `idx_promotion_product`, `idx_promotion_brand`, `idx_promotion_category` en `backend/src/database/migrations/` — ejecutada contra Neon (2026-08-25)
+- [X] T096 [US7] Migración: view `v_product_effective_price` (precedencia + desempate por mayor descuento) en `backend/src/database/migrations/` (research.md §13)
+- [X] T097 [US7] Actualizar `ProductsService` (T035) para exponer `effectivePrice` desde `v_product_effective_price` en `backend/src/products/products.service.ts` — campo `effectivePriceCents` en cada variante (catálogo y detalle)
+- [X] T098 [US7] `POST/PATCH/GET /api/v1/promotions` (`ADMIN`) con `@Audited('Promotion')` en `backend/src/promotions/promotions.controller.ts`
+- [X] T099 [US7] Mostrar precio base tachado + precio efectivo en catálogo/detalle en `frontend/app/(shop)/page.tsx`, `frontend/app/(shop)/products/[id]/page.tsx`
+- [X] T100 [US7] Panel admin: gestión de promociones en `frontend/app/admin/promotions/page.tsx`
 
 **Checkpoint**: todas las 7 user stories completas e independientemente funcionales
 
