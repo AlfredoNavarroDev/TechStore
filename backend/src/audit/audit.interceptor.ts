@@ -62,20 +62,26 @@ export class AuditInterceptor implements NestInterceptor {
         if (!entityId || !request.user?.sub) {
           return;
         }
-        this.auditService
-          .record({
-            actorUserId: request.user.sub,
-            entityType,
-            entityId,
-            operation,
-            metadata: request.auditMetadata ?? null,
-          })
-          .catch((error: unknown) => {
+        const input = {
+          actorUserId: request.user.sub,
+          entityType,
+          entityId,
+          operation,
+          metadata: request.auditMetadata ?? null,
+        };
+        this.auditService.record(input).catch(() => {
+          // Un solo reintento: la falla observada en la práctica es agotamiento
+          // transitorio del pool de conexiones (Neon), no un bug de datos —
+          // reintentar una vez evita perder el registro por eso.
+          this.auditService.record(input).catch((retryError: unknown) => {
             this.logger.error(
-              `Fallo al registrar audit log (${entityType}:${entityId})`,
-              error instanceof Error ? error.stack : String(error),
+              `Fallo al registrar audit log tras reintento (${entityType}:${entityId}) — entrada perdida`,
+              retryError instanceof Error
+                ? retryError.stack
+                : String(retryError),
             );
           });
+        });
       }),
     );
   }
