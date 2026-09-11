@@ -136,7 +136,7 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
       )}
 
       {addStatus.kind === "success" && (
-        <p className="mt-2 text-sm text-green-600 dark:text-green-500">
+        <p className="mt-2 text-sm text-success">
           Agregado al carrito.{" "}
           <Link href="/cart" className="underline">
             Ver carrito
