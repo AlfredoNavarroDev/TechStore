@@ -10,6 +10,17 @@ import {
   reorderProductImages,
   type ProductImage,
 } from "@/lib/api-client";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 // T074A — galería de imágenes de producto: presign (T069A) -> PUT directo del
 // browser a R2 -> confirmar (T069B) -> thumbnails con reordenar/eliminar.
@@ -62,7 +73,6 @@ export function ImageUpload({
   }
 
   async function handleDelete(imageId: string) {
-    if (!confirm("¿Eliminar esta imagen?")) return;
     setError(null);
     setBusyImageId(imageId);
     try {
@@ -162,15 +172,35 @@ export function ImageUpload({
                   >
                     ↓
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(image.id)}
-                    disabled={isBusy}
-                    aria-label="Eliminar imagen"
-                    className="rounded-md border border-destructive/40 px-1.5 py-0.5 text-xs text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-30"
-                  >
-                    ✕
-                  </button>
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        aria-label="Eliminar imagen"
+                        className="rounded-md border border-destructive/40 px-1.5 py-0.5 text-xs text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-30"
+                      >
+                        ✕
+                      </button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>¿Eliminar esta imagen?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Se quitará la foto del producto. Esta acción no se puede deshacer.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction
+                          variant="destructive"
+                          onClick={() => void handleDelete(image.id)}
+                        >
+                          Eliminar imagen
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
                 </div>
               </div>
             );

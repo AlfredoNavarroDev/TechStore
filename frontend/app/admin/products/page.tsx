@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { MoreHorizontal, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -695,6 +695,17 @@ export default function AdminProductsPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // El Sheet de edición y el AlertDialog de borrado de fila no tienen Trigger
+  // (se abren por estado desde un DropdownMenuItem), así que Radix no tiene a
+  // dónde devolver el foco al cerrarse y éste caería en <body>. Guardamos el
+  // botón kebab de cada fila y restauramos el foco a mano en onCloseAutoFocus.
+  const kebabButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const returnFocusRef = useRef<HTMLButtonElement | null>(null);
+  // Ancla de foco estable: tras un borrado exitoso la fila (y su kebab)
+  // desaparece del DOM, así que redirigimos el foco a este botón, que siempre
+  // está montado.
+  const newProductButtonRef = useRef<HTMLButtonElement | null>(null);
+
   const PAGE_SIZE = 20; // fijo en backend/src/products/products.service.ts
 
   async function loadList() {
@@ -762,6 +773,9 @@ export default function AdminProductsPage() {
     try {
       await deleteProduct(accessToken, deleteTarget.id);
       if (editingProductId === deleteTarget.id) closeEditor();
+      // Se reasigna antes de cerrar el diálogo (onCloseAutoFocus lee este ref):
+      // el kebab de la fila borrada dejará de existir tras loadList().
+      returnFocusRef.current = newProductButtonRef.current;
       setDeleteTarget(null);
       await loadList();
     } catch (err) {
@@ -820,12 +834,12 @@ export default function AdminProductsPage() {
 
         <Sheet open={isCreating} onOpenChange={setIsCreating}>
           <SheetTrigger asChild>
-            <Button type="button">
+            <Button type="button" ref={newProductButtonRef}>
               <Plus className="h-4 w-4" />
               Nuevo producto
             </Button>
           </SheetTrigger>
-          <SheetContent side="right" className="w-full sm:max-w-lg">
+          <SheetContent side="right" className="w-full data-[side=right]:sm:max-w-lg">
             <SheetHeader>
               <SheetTitle>Nuevo producto</SheetTitle>
               <SheetDescription>
@@ -897,18 +911,30 @@ export default function AdminProductsPage() {
                             variant="ghost"
                             size="icon-sm"
                             aria-label={`Acciones de ${product.name}`}
+                            ref={(node) => {
+                              if (node) kebabButtonRefs.current.set(product.id, node);
+                              else kebabButtonRefs.current.delete(product.id);
+                            }}
                           >
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onSelect={() => openEditor(product.id)}>
+                          <DropdownMenuItem
+                            onSelect={() => {
+                              returnFocusRef.current =
+                                kebabButtonRefs.current.get(product.id) ?? null;
+                              openEditor(product.id);
+                            }}
+                          >
                             <Pencil className="h-4 w-4" />
                             Editar
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             variant="destructive"
                             onSelect={() => {
+                              returnFocusRef.current =
+                                kebabButtonRefs.current.get(product.id) ?? null;
                               setDeleteError(null);
                               setDeleteTarget(product);
                             }}
@@ -959,7 +985,14 @@ export default function AdminProductsPage() {
           if (!open) closeEditor();
         }}
       >
-        <SheetContent side="right" className="w-full sm:max-w-2xl">
+        <SheetContent
+          side="right"
+          className="w-full data-[side=right]:sm:max-w-2xl"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            returnFocusRef.current?.focus();
+          }}
+        >
           <SheetHeader>
             <SheetTitle>
               {editingProduct ? `Editando: ${editingProduct.name}` : "Cargando producto..."}
@@ -978,6 +1011,9 @@ export default function AdminProductsPage() {
                 loadList();
               }}
               onProductDeleted={() => {
+                // Misma razón que en handleConfirmDelete: la fila de origen
+                // desaparece, así que el foco vuelve al ancla estable.
+                returnFocusRef.current = newProductButtonRef.current;
                 closeEditor();
                 loadList();
               }}
@@ -998,7 +1034,12 @@ export default function AdminProductsPage() {
           }
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            returnFocusRef.current?.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>¿Eliminar “{deleteTarget?.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
