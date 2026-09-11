@@ -46,8 +46,8 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
-  --color-success: oklch(0.723 0.219 149.579); /* emerald-600 */
-  --color-success-foreground: oklch(0.985 0 0);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
 }
 
 :root {
@@ -66,6 +66,11 @@
   --accent: oklch(0.967 0.001 286.375);
   --accent-foreground: oklch(0.21 0.006 285.885);
   --destructive: oklch(0.577 0.245 27.325);
+  /* --success se usa sobre todo como color de TEXTO (text-success), así que en
+   * modo claro necesita un tono oscuro: emerald-700 da ~5.5:1 sobre blanco
+   * (WCAG AA). El valor anterior era green-500 (~2.3:1), no emerald-600. */
+  --success: oklch(0.508 0.118 165.612); /* emerald-700 */
+  --success-foreground: oklch(0.985 0 0); /* ~5.3:1 sobre emerald-700 */
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
   --ring: oklch(0.546 0.215 262.9); /* blue-600 */
@@ -101,6 +106,12 @@
   --accent: oklch(0.274 0.006 286.033);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  /* Mismo salto claro→oscuro que primary (blue-600→blue-500) y destructive:
+   * un tono más claro sobre el fondo oscuro. emerald-500 da ~7.9:1 sobre
+   * --background y conserva el verde vivo que tenía el valor anterior, pero
+   * con el matiz emerald real (162) en vez del de green-500 (149). */
+  --success: oklch(0.696 0.17 162.48); /* emerald-500 */
+  --success-foreground: oklch(0.141 0.005 285.823); /* ~7.9:1 sobre emerald-500 */
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.623 0.188 259.8); /* blue-500 */

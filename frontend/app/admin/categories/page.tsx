@@ -222,7 +222,7 @@ export default function AdminCategoriesPage() {
           </SheetTrigger>
           <SheetContent
             side="right"
-            className="w-full data-[side=right]:sm:max-w-lg"
+            className="data-[side=right]:w-full data-[side=right]:sm:max-w-lg"
             onCloseAutoFocus={(event) => {
               if (returnFocusRef.current) {
                 event.preventDefault();

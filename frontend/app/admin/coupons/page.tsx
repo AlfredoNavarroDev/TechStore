@@ -335,7 +335,7 @@ export default function AdminCouponsPage() {
           </SheetTrigger>
           <SheetContent
             side="right"
-            className="w-full data-[side=right]:sm:max-w-xl"
+            className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
             onCloseAutoFocus={(event) => {
               if (returnFocusRef.current) {
                 event.preventDefault();

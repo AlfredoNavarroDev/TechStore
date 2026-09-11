@@ -686,6 +686,7 @@ export default function AdminProductsPage() {
 
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [editingProductError, setEditingProductError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
   // Borrado desde la fila de la tabla: el AlertDialog vive a nivel de página y
@@ -738,13 +739,30 @@ export default function AdminProductsPage() {
 
   useEffect(() => {
     if (!editingProductId) {
-      const timeoutId = setTimeout(() => setEditingProduct(null), 0);
+      const timeoutId = setTimeout(() => {
+        setEditingProduct(null);
+        setEditingProductError(null);
+      }, 0);
       return () => clearTimeout(timeoutId);
     }
     let cancelled = false;
-    getProduct(editingProductId).then((p) => {
-      if (!cancelled) setEditingProduct(p);
-    });
+    getProduct(editingProductId)
+      .then((p) => {
+        if (!cancelled) {
+          setEditingProduct(p);
+          setEditingProductError(null);
+        }
+      })
+      .catch((err) => {
+        // Sin este catch, un 404 o un fallo de red dejaba el Sheet colgado en
+        // "Cargando producto..." para siempre, con la promesa rechazada sin
+        // manejar. Mismo formato de mensaje que loadList().
+        if (!cancelled) {
+          setEditingProductError(
+            err instanceof Error ? err.message : "No se pudo cargar el producto.",
+          );
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -839,7 +857,7 @@ export default function AdminProductsPage() {
               Nuevo producto
             </Button>
           </SheetTrigger>
-          <SheetContent side="right" className="w-full data-[side=right]:sm:max-w-lg">
+          <SheetContent side="right" className="data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
             <SheetHeader>
               <SheetTitle>Nuevo producto</SheetTitle>
               <SheetDescription>
@@ -987,7 +1005,7 @@ export default function AdminProductsPage() {
       >
         <SheetContent
           side="right"
-          className="w-full data-[side=right]:sm:max-w-2xl"
+          className="data-[side=right]:w-full data-[side=right]:sm:max-w-2xl"
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             returnFocusRef.current?.focus();
@@ -995,7 +1013,11 @@ export default function AdminProductsPage() {
         >
           <SheetHeader>
             <SheetTitle>
-              {editingProduct ? `Editando: ${editingProduct.name}` : "Cargando producto..."}
+              {editingProduct
+                ? `Editando: ${editingProduct.name}`
+                : editingProductError
+                  ? "No se pudo cargar el producto"
+                  : "Cargando producto..."}
             </SheetTitle>
             <SheetDescription>
               Actualiza los datos del producto, sus variantes y sus fotos.
@@ -1029,6 +1051,13 @@ export default function AdminProductsPage() {
               }}
               onClose={closeEditor}
             />
+          ) : editingProductError ? (
+            <div className="space-y-3 px-4">
+              <p className="text-sm text-destructive">{editingProductError}</p>
+              <Button variant="outline" onClick={closeEditor}>
+                Cerrar
+              </Button>
+            </div>
           ) : (
             <p className="px-4 text-sm text-muted-foreground">Cargando producto...</p>
           )}

@@ -11,9 +11,6 @@ export function SiteFooter() {
             <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
               Catálogo
             </Link>
-            <Link href="/delivery" className="text-sm text-muted-foreground hover:text-foreground">
-              Sucursales
-            </Link>
           </nav>
         </div>
         <Separator className="my-6" />

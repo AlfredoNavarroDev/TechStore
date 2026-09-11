@@ -18,10 +18,7 @@ import {
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { ThemeToggle } from "@/components/theme-toggle";
 
-const PRIMARY_NAV = [
-  { href: "/", label: "Catálogo" },
-  { href: "/delivery", label: "Sucursales" },
-];
+const PRIMARY_NAV = [{ href: "/", label: "Catálogo" }];
 
 function initials(name?: string | null) {
   if (!name) return "?";
@@ -59,6 +56,10 @@ export function SiteHeader() {
   }, [status, session?.accessToken]);
 
   const isAdmin = status === "authenticated" && session?.role === "ADMIN";
+  // /delivery es el panel del repartidor (gated en la propia página sobre
+  // session.role === "DELIVERY"), no un localizador de tiendas: el enlace vive
+  // dentro del menú autenticado y solo se renderiza para ese rol.
+  const isDelivery = status === "authenticated" && session?.role === "DELIVERY";
 
   const navLinks = (
     <>
@@ -117,6 +118,11 @@ export function SiteHeader() {
                 <DropdownMenuItem asChild>
                   <Link href="/orders">Mis pedidos</Link>
                 </DropdownMenuItem>
+                {isDelivery && (
+                  <DropdownMenuItem asChild>
+                    <Link href="/delivery">Mis entregas</Link>
+                  </DropdownMenuItem>
+                )}
                 {isAdmin && (
                   <DropdownMenuItem asChild>
                     <Link href="/admin/products">Panel Admin</Link>
