@@ -5,6 +5,9 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useSession } from "next-auth/react";
 import { getCart, type CartView } from "@/lib/cart-client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1";
 
@@ -12,9 +15,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3001/api/v1
 // (research.md §11). Import a nivel de módulo para que next/dynamic preloadee.
 const DeliveryMap = dynamic(() => import("./components/delivery-map"), {
   ssr: false,
-  loading: () => (
-    <p className="mt-6 text-sm text-zinc-500 dark:text-zinc-400">Cargando mapa...</p>
-  ),
+  loading: () => <p className="mt-6 text-sm text-muted-foreground">Cargando mapa...</p>,
 });
 
 interface DeliveryAddress {
@@ -88,7 +89,7 @@ export default function CheckoutPage() {
   if (sessionStatus === "loading" || isLoading) {
     return (
       <div className="mx-auto w-full max-w-3xl px-6 py-10">
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">Cargando checkout...</p>
+        <p className="text-sm text-muted-foreground">Cargando checkout...</p>
       </div>
     );
   }
@@ -96,16 +97,13 @@ export default function CheckoutPage() {
   if (sessionStatus !== "authenticated") {
     return (
       <div className="mx-auto w-full max-w-3xl px-6 py-10">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Checkout</h1>
-        <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
+        <h1 className="text-2xl font-semibold text-foreground">Checkout</h1>
+        <p className="mt-4 text-sm text-muted-foreground">
           Inicia sesión para continuar con tu compra.
         </p>
-        <Link
-          href="/api/auth/signin"
-          className="mt-4 inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
-        >
-          Iniciar sesión
-        </Link>
+        <Button asChild className="mt-4">
+          <Link href="/api/auth/signin">Iniciar sesión</Link>
+        </Button>
       </div>
     );
   }
@@ -115,75 +113,76 @@ export default function CheckoutPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Checkout</h1>
+      <h1 className="text-2xl font-semibold text-foreground">Checkout</h1>
 
-      {error && <p className="mt-4 text-sm text-red-600 dark:text-red-500">{error}</p>}
+      {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
 
       {isEmpty ? (
         <div data-testid="checkout-empty" className="mt-10">
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">Tu carrito está vacío.</p>
-          <Link
-            href="/"
-            className="mt-4 inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
-          >
-            Ir al catálogo
-          </Link>
+          <p className="text-sm text-muted-foreground">Tu carrito está vacío.</p>
+          <Button asChild className="mt-4">
+            <Link href="/">Ir al catálogo</Link>
+          </Button>
         </div>
       ) : (
         <>
-          <ul className="mt-8 divide-y divide-zinc-200 dark:divide-zinc-800">
-            {items.map((item) => (
-              <li key={item.id} className="flex items-center gap-4 py-4">
-                <div className="flex-1">
-                  <p className="font-medium text-zinc-900 dark:text-zinc-50">
-                    {item.productName}
+          <Card className="mt-8">
+            <CardContent>
+              <ul className="divide-y divide-border">
+                {items.map((item) => (
+                  <li key={item.id} className="flex items-center gap-4 py-4 first:pt-0 last:pb-0">
+                    <div className="flex-1">
+                      <p className="font-medium text-foreground">{item.productName}</p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        Cantidad: {item.quantity}
+                      </p>
+                    </div>
+                    <p className="w-24 text-right font-mono text-sm font-semibold text-foreground">
+                      S/ {((item.unitPriceCents * item.quantity) / 100).toFixed(2)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+
+              <Separator className="my-4" />
+
+              {cart!.discountCents > 0 ? (
+                <div className="space-y-1">
+                  <p className="font-mono text-sm text-muted-foreground">
+                    Subtotal: S/ {(cart!.subtotalCents / 100).toFixed(2)}
                   </p>
-                  <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                    Cantidad: {item.quantity}
+                  <p className="font-mono text-sm text-muted-foreground">
+                    Descuento ({cart!.couponCode}): - S/ {(cart!.discountCents / 100).toFixed(2)}
+                  </p>
+                  <p className="font-mono text-lg font-semibold text-foreground">
+                    Total: S/ {((cart!.subtotalCents - cart!.discountCents) / 100).toFixed(2)}
                   </p>
                 </div>
-                <p className="w-24 text-right text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                  S/ {((item.unitPriceCents * item.quantity) / 100).toFixed(2)}
-                </p>
-              </li>
-            ))}
-          </ul>
-
-          <div className="mt-6 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-            {cart!.discountCents > 0 ? (
-              <div className="space-y-1">
-                <p className="text-sm text-zinc-500 dark:text-zinc-400">
+              ) : (
+                <p className="font-mono text-lg font-semibold text-foreground">
                   Subtotal: S/ {(cart!.subtotalCents / 100).toFixed(2)}
                 </p>
-                <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                  Descuento ({cart!.couponCode}): - S/ {(cart!.discountCents / 100).toFixed(2)}
-                </p>
-                <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-                  Total: S/ {((cart!.subtotalCents - cart!.discountCents) / 100).toFixed(2)}
-                </p>
-              </div>
-            ) : (
-              <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-                Subtotal: S/ {(cart!.subtotalCents / 100).toFixed(2)}
-              </p>
-            )}
-          </div>
+              )}
+            </CardContent>
+          </Card>
 
-          <DeliveryMap onAddressChange={setAddress} />
+          <Card className="mt-6">
+            <CardContent>
+              <DeliveryMap onAddressChange={setAddress} />
+            </CardContent>
+          </Card>
 
-          {submitError && (
-            <p className="mt-4 text-sm text-red-600 dark:text-red-500">{submitError}</p>
-          )}
+          {submitError && <p className="mt-4 text-sm text-destructive">{submitError}</p>}
 
-          <button
+          <Button
             type="button"
             data-testid="checkout-submit"
             onClick={handleSubmit}
             disabled={!address || isSubmitting}
-            className="mt-6 w-full rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900"
+            className="mt-6 w-full"
           >
             {isSubmitting ? "Procesando..." : "Pagar con Stripe"}
-          </button>
+          </Button>
         </>
       )}
     </div>

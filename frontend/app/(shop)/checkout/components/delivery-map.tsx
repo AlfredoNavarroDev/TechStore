@@ -209,7 +209,7 @@ export default function DeliveryMap({
         <p className="mt-1 text-xs text-red-600 dark:text-red-500">{searchError}</p>
       )}
 
-      <div className="mt-4 h-80 w-full overflow-hidden rounded-md border border-zinc-300 dark:border-zinc-700">
+      <div className="mt-4 h-80 w-full overflow-hidden rounded-md border border-border bg-muted">
         <MapContainer center={position} zoom={14} style={{ height: "100%", width: "100%" }}>
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
