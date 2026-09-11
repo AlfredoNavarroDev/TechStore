@@ -148,8 +148,16 @@ export default function OrdersPage() {
                   <TableRow
                     data-testid="order-row"
                     onClick={() => setExpandedId(isExpanded ? null : order.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setExpandedId(isExpanded ? null : order.id);
+                      }
+                    }}
                     className="cursor-pointer"
                     aria-expanded={isExpanded}
+                    role="button"
+                    tabIndex={0}
                   >
                     <TableCell>
                       <p className="font-medium text-zinc-900 dark:text-zinc-50">
