@@ -214,24 +214,24 @@ export default function AuditLogPage() {
               <TableBody>
                 {list.map((entry) => (
                   <TableRow key={entry.id} data-testid="audit-log-row">
-                    <TableCell>
+                    <TableCell className="align-top">
                       <div className="text-foreground">{entry.entityType}</div>
                       <div className="font-mono text-xs text-muted-foreground">
                         {entry.entityId.slice(0, 8)}
                       </div>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="align-top">
                       <Badge variant={OPERATION_BADGE_VARIANT[entry.operation]}>
                         {OPERATION_LABELS[entry.operation] ?? entry.operation}
                       </Badge>
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
+                    <TableCell className="align-top font-mono text-xs text-muted-foreground">
                       {entry.actorUserId.slice(0, 8)}
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
+                    <TableCell className="align-top font-mono text-xs text-muted-foreground">
                       {formatDateTime(entry.createdAt)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="align-top">
                       {entry.metadata ? (
                         <details>
                           <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
