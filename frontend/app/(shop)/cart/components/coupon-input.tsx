@@ -55,7 +55,7 @@ export default function CouponInput({ cart, accessToken, onCartChange }: CouponI
           <p className="text-sm font-medium text-foreground">
             Cupón aplicado: {cart.couponCode}
           </p>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground font-mono">
             Descuento: S/ {(cart.discountCents / 100).toFixed(2)}
           </p>
         </div>
