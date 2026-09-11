@@ -21,7 +21,7 @@ export default async function CatalogPage({
   ]);
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-10">
+    <div className="mx-auto w-full max-w-7xl px-6 py-10">
       <h1 className="text-2xl font-semibold text-foreground">Catálogo</h1>
 
       <form className="mt-6 flex flex-wrap gap-3">
