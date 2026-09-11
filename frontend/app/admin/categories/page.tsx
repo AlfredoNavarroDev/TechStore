@@ -144,6 +144,12 @@ export default function AdminCategoriesPage() {
       } else {
         await createCategory(session.accessToken, { name, slug });
       }
+      // Se limpia antes de cerrar (onCloseAutoFocus lee este ref): loadCategories()
+      // desmonta la tabla (isLoading=true) antes de que termine la animación de
+      // cierre del Sheet, dejando el ref apuntando a un botón kebab ya desmontado.
+      // Al quedar en null, onCloseAutoFocus cae al comportamiento por defecto de
+      // Radix, que devuelve el foco al SheetTrigger ("Nueva categoría").
+      returnFocusRef.current = null;
       closeForm();
       loadCategories();
     } catch (err) {

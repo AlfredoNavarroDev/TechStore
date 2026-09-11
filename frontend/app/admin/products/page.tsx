@@ -1008,6 +1008,16 @@ export default function AdminProductsPage() {
               accessToken={session.accessToken}
               onProductSaved={(updated) => {
                 setEditingProduct(updated);
+                // Se reasigna al ancla estable antes de recargar: loadList()
+                // desmonta la tabla (isLoading=true), así que el kebab que abrió
+                // este editor puede quedar desmontado mientras el Sheet sigue
+                // abierto. A diferencia de categories/page.tsx, este Sheet no
+                // tiene SheetTrigger propio y su onCloseAutoFocus es incondicional
+                // (preventDefault + focus siempre), así que un ref en null no
+                // caería al foco por defecto de Radix — quedaría sin destino. Se
+                // repunta al botón "Nuevo producto" (mismo ancla que
+                // handleConfirmDelete/onProductDeleted usan para el borrado).
+                returnFocusRef.current = newProductButtonRef.current;
                 loadList();
               }}
               onProductDeleted={() => {
