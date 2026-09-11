@@ -16,7 +16,7 @@ export function ImageGallery({
 
   if (images.length === 0) {
     return (
-      <div className="flex aspect-square w-full items-center justify-center rounded-lg bg-zinc-100 text-sm text-zinc-400 dark:bg-zinc-800">
+      <div className="flex aspect-square w-full items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground">
         Sin fotos disponibles
       </div>
     );
@@ -26,7 +26,7 @@ export function ImageGallery({
 
   return (
     <div>
-      <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800">
+      <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-muted">
         <Image
           src={active.url}
           alt={productName}
@@ -48,7 +48,7 @@ export function ImageGallery({
               aria-current={index === selectedIndex}
               className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-md border-2 ${
                 index === selectedIndex
-                  ? "border-zinc-900 dark:border-zinc-50"
+                  ? "border-primary"
                   : "border-transparent"
               }`}
             >

@@ -59,8 +59,8 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
             aria-pressed={variant.id === selected.id}
             className={`rounded-md border px-3 py-2 text-sm ${
               variant.id === selected.id
-                ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-50 dark:bg-zinc-50 dark:text-zinc-900"
-                : "border-zinc-300 text-zinc-900 dark:border-zinc-700 dark:text-zinc-50"
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-input text-foreground"
             }`}
           >
             {formatAttributes(variant.attributes)}
@@ -74,7 +74,7 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
 
         if (!hasDiscount) {
           return (
-            <p className="mt-4 text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
+            <p className="mt-4 font-mono text-2xl font-semibold text-foreground">
               S/ {(selected.priceCents / 100).toFixed(2)}
             </p>
           );
@@ -82,23 +82,23 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
 
         return (
           <div className="mt-4 flex items-baseline gap-3">
-            <span className="text-lg text-zinc-400 line-through dark:text-zinc-500">
+            <span className="font-mono text-lg text-muted-foreground line-through">
               S/ {(selected.priceCents / 100).toFixed(2)}
             </span>
-            <p className="text-2xl font-semibold text-red-600 dark:text-red-500">
+            <p className="font-mono text-2xl font-semibold text-destructive">
               S/ {(effectivePriceCents / 100).toFixed(2)}
             </p>
           </div>
         );
       })()}
-      <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+      <p className="mt-1 text-sm text-muted-foreground">
         {selected.stockQuantity > 0
           ? `${selected.stockQuantity} en stock`
           : "Sin stock"}
       </p>
 
       <div className="mt-4 flex items-center gap-3">
-        <label htmlFor="quantity" className="text-sm text-zinc-600 dark:text-zinc-400">
+        <label htmlFor="quantity" className="text-sm text-muted-foreground">
           Cantidad
         </label>
         <input
@@ -113,14 +113,14 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
             const max = selected.stockQuantity || 1;
             setQuantity(Math.min(Math.max(value, 1), max));
           }}
-          className="w-20 rounded-md border border-zinc-300 px-3 py-2 text-sm disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+          className="w-20 rounded-md border border-input bg-transparent px-3 py-2 text-sm text-foreground disabled:opacity-50"
         />
       </div>
 
       {sessionStatus !== "authenticated" ? (
         <Link
           href="/api/auth/signin"
-          className="mt-4 inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
+          className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
         >
           Inicia sesión para agregar al carrito
         </Link>
@@ -129,7 +129,7 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
           type="button"
           onClick={handleAddToCart}
           disabled={selected.stockQuantity === 0 || isAdding}
-          className="mt-4 rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900"
+          className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
         >
           {isAdding ? "Agregando..." : "Agregar al carrito"}
         </button>
@@ -144,7 +144,7 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
         </p>
       )}
       {addStatus.kind === "error" && (
-        <p className="mt-2 text-sm text-red-600 dark:text-red-500">{addStatus.message}</p>
+        <p className="mt-2 text-sm text-destructive">{addStatus.message}</p>
       )}
     </div>
   );
