@@ -522,7 +522,7 @@ export default function AdminCouponsPage() {
                       variant={coupon.active ? "secondary" : "outline"}
                       className={
                         coupon.active
-                          ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400"
+                          ? "bg-success/10 text-success dark:bg-success/20"
                           : "text-muted-foreground"
                       }
                     >
