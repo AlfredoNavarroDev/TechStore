@@ -102,7 +102,7 @@ export function ImageUpload({
       <div className="flex flex-wrap items-center gap-3">
         <label
           htmlFor={`image-upload-${productId}`}
-          className="cursor-pointer rounded-md border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+          className="cursor-pointer rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
         >
           {isUploading ? "Subiendo..." : "Subir fotos"}
         </label>
@@ -116,15 +116,15 @@ export function ImageUpload({
           onChange={(e) => handleFilesSelected(e.target.files)}
           className="hidden"
         />
-        <span className="text-xs text-zinc-500 dark:text-zinc-400">
+        <span className="text-xs text-muted-foreground">
           La posición 0 es la foto principal.
         </span>
       </div>
 
-      {error && <p className="mt-2 text-sm text-red-600 dark:text-red-500">{error}</p>}
+      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
 
       {sorted.length === 0 ? (
-        <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
+        <p className="mt-4 text-sm text-muted-foreground">
           Este producto todavía no tiene fotos.
         </p>
       ) : (
@@ -135,12 +135,12 @@ export function ImageUpload({
               <div
                 key={image.id}
                 data-testid="product-image-thumb"
-                className="w-28 shrink-0 rounded-md border border-zinc-200 p-2 dark:border-zinc-800"
+                className="w-28 shrink-0 rounded-lg border border-border p-2"
               >
-                <div className="relative aspect-square w-full overflow-hidden rounded-md bg-zinc-100 dark:bg-zinc-800">
+                <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
                   <Image src={image.url} alt="" fill sizes="112px" className="object-cover" />
                 </div>
-                <p className="mt-1 text-center text-[10px] text-zinc-500 dark:text-zinc-400">
+                <p className="mt-1 text-center font-mono text-[10px] text-muted-foreground">
                   Posición {image.position}
                 </p>
                 <div className="mt-1 flex items-center justify-center gap-1">
@@ -149,7 +149,7 @@ export function ImageUpload({
                     onClick={() => handleMove(index, -1)}
                     disabled={isBusy || index === 0}
                     aria-label="Mover antes"
-                    className="rounded border border-zinc-300 px-1.5 py-0.5 text-xs text-zinc-600 disabled:opacity-30 dark:border-zinc-700 dark:text-zinc-300"
+                    className="rounded-md border border-input px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted disabled:opacity-30"
                   >
                     ↑
                   </button>
@@ -158,7 +158,7 @@ export function ImageUpload({
                     onClick={() => handleMove(index, 1)}
                     disabled={isBusy || index === sorted.length - 1}
                     aria-label="Mover después"
-                    className="rounded border border-zinc-300 px-1.5 py-0.5 text-xs text-zinc-600 disabled:opacity-30 dark:border-zinc-700 dark:text-zinc-300"
+                    className="rounded-md border border-input px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted disabled:opacity-30"
                   >
                     ↓
                   </button>
@@ -167,7 +167,7 @@ export function ImageUpload({
                     onClick={() => handleDelete(image.id)}
                     disabled={isBusy}
                     aria-label="Eliminar imagen"
-                    className="rounded border border-red-300 px-1.5 py-0.5 text-xs text-red-600 disabled:opacity-30 dark:border-red-900 dark:text-red-500"
+                    className="rounded-md border border-destructive/40 px-1.5 py-0.5 text-xs text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-30"
                   >
                     ✕
                   </button>
