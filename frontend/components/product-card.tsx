@@ -1,10 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { Product } from "@/lib/api-client";
+import type { JSX } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product }: { product: Product }): JSX.Element {
   const thumbnail = product.images[0];
   // T099 — "desde" se calcula sobre el precio efectivo (con promoción
   // aplicada si corresponde), no sobre priceCents.
