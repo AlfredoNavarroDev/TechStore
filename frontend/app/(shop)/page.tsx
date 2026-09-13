@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ProductCard } from "@/components/product-card";
 import { CategoryIconStrip } from "@/components/category-icon-strip";
+import { HeroBanner } from "@/components/hero-banner";
 
 // T036 — catálogo público: filtro por categoría + búsqueda por texto (FR-002/003).
 // Server Component: searchParams es una Promise en Next.js 16 (App Router).
@@ -20,7 +21,7 @@ export default async function CatalogPage({
 
   return (
     <div className="mx-auto w-full max-w-7xl px-6 py-10">
-      <h1 className="text-2xl font-semibold text-foreground">Catálogo</h1>
+      <HeroBanner />
 
       <div className="mt-6">
         <CategoryIconStrip categories={categories} />
@@ -49,19 +50,21 @@ export default async function CatalogPage({
         <Button type="submit">Filtrar</Button>
       </form>
 
-      {products.data.length === 0 ? (
-        <p data-testid="empty-state" className="mt-10 text-sm text-muted-foreground">
-          No encontramos productos con esos filtros.
-        </p>
-      ) : (
-        <ul className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
-          {products.data.map((product) => (
-            <li key={product.id}>
-              <ProductCard product={product} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <div id="catalogo" className="mt-8">
+        {products.data.length === 0 ? (
+          <p data-testid="empty-state" className="text-sm text-muted-foreground">
+            No encontramos productos con esos filtros.
+          </p>
+        ) : (
+          <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 md:grid-cols-3">
+            {products.data.map((product) => (
+              <li key={product.id}>
+                <ProductCard product={product} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
