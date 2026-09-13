@@ -7,6 +7,7 @@ import type { ProductVariant } from "@/lib/api-client";
 import { addCartItem } from "@/lib/cart-client";
 import { Badge } from "@/components/ui/badge";
 import { getStockStatus, STOCK_STATUS_LABEL } from "@/lib/stock-status";
+import { useCartCount } from "@/lib/cart-count-context";
 
 function formatAttributes(attributes: Record<string, string>): string {
   return Object.values(attributes).join(" · ");
@@ -21,6 +22,7 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
   const [quantity, setQuantity] = useState(1);
   const [isAdding, setIsAdding] = useState(false);
   const [addStatus, setAddStatus] = useState<AddToCartStatus>({ kind: "idle" });
+  const { setCount } = useCartCount();
   const selected = variants.find((v) => v.id === selectedId) ?? variants[0];
 
   if (!selected) {
@@ -38,7 +40,8 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
     setIsAdding(true);
     setAddStatus({ kind: "idle" });
     try {
-      await addCartItem(session.accessToken, selected.id, quantity);
+      const updatedCart = await addCartItem(session.accessToken, selected.id, quantity);
+      setCount(updatedCart.items.reduce((sum, item) => sum + item.quantity, 0));
       setAddStatus({ kind: "success" });
     } catch (err) {
       setAddStatus({

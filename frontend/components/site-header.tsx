@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { Menu, ShoppingCart, Store } from "lucide-react";
 import { getCart } from "@/lib/cart-client";
+import { useCartCount } from "@/lib/cart-count-context";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -32,11 +33,12 @@ function initials(name?: string | null) {
 
 export function SiteHeader() {
   const { data: session, status } = useSession();
-  const [cartCount, setCartCount] = useState(0);
+  const { count: cartCount, setCount: setCartCount } = useCartCount();
+  const previousCount = useRef(cartCount);
+  const [isBumping, setIsBumping] = useState(false);
 
   useEffect(() => {
     if (status !== "authenticated" || !session?.accessToken) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCartCount(0);
       return;
     }
@@ -53,7 +55,17 @@ export function SiteHeader() {
     return () => {
       cancelled = true;
     };
-  }, [status, session?.accessToken]);
+  }, [status, session?.accessToken, setCartCount]);
+
+  useEffect(() => {
+    if (cartCount > previousCount.current) {
+      setIsBumping(true);
+      const timeout = setTimeout(() => setIsBumping(false), 300);
+      previousCount.current = cartCount;
+      return () => clearTimeout(timeout);
+    }
+    previousCount.current = cartCount;
+  }, [cartCount]);
 
   const isAdmin = status === "authenticated" && session?.role === "ADMIN";
   // /delivery es el panel del repartidor (gated en la propia página sobre
@@ -93,7 +105,11 @@ export function SiteHeader() {
             <Link href="/cart" className="relative">
               <ShoppingCart className="h-4 w-4" />
               {cartCount > 0 && (
-                <Badge className="absolute -right-1 -top-1 h-4 min-w-4 justify-center rounded-full px-1 text-[10px]">
+                <Badge
+                  className={`absolute -right-1 -top-1 h-4 min-w-4 justify-center rounded-full px-1 text-[10px] transition-transform duration-200 motion-safe:${
+                    isBumping ? "scale-125" : "scale-100"
+                  }`}
+                >
                   {cartCount}
                 </Badge>
               )}
