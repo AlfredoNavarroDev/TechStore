@@ -327,7 +327,7 @@ git commit -m "feat(frontend): recolor order-status badges to semantic success/w
 - Test: `frontend/app/admin/products/__tests__/variant-row.test.tsx`
 
 **Interfaces:**
-- Consumes: `getStockStatus`, `STOCK_STATUS_LABEL` from `@/lib/stock-status` (produced by `docs/superpowers/plans/2026-09-13-frontend-redesign-v2.md` Task 1 — must exist before this task runs, see this plan's Sequencing dependency).
+- Consumes: `getStockStatus`, `STOCK_STATUS_LABEL`, `STOCK_BADGE_CLASS` from `@/lib/stock-status` (produced by `docs/superpowers/plans/2026-09-13-frontend-redesign-v2.md` Task 1 — must exist before this task runs, see this plan's Sequencing dependency).
 
 This is the one place in the entire admin panel that shows a stock number with zero color treatment today (confirmed: the main products table has no stock column at all; this per-variant edit panel is the only stock display). Scope is exactly this one line — do not add a new stock column to the main table, that's a larger UI change outside this plan's intent.
 
@@ -378,7 +378,7 @@ Expected: passes once the heading name matches (adjust per Step 1's note if need
 In `frontend/app/admin/products/page.tsx`, add to the imports block (after the `Badge` import on line 21):
 
 ```tsx
-import { getStockStatus, STOCK_STATUS_LABEL } from "@/lib/stock-status";
+import { getStockStatus, STOCK_BADGE_CLASS, STOCK_STATUS_LABEL } from "@/lib/stock-status";
 ```
 
 - [ ] **Step 4: Replace the plain-text stock line with a Badge**
@@ -404,13 +404,7 @@ with:
               variant={
                 getStockStatus(variant.effectiveStock) === "out" ? "destructive" : "outline"
               }
-              className={
-                getStockStatus(variant.effectiveStock) === "available"
-                  ? "text-success border-success/30"
-                  : getStockStatus(variant.effectiveStock) === "low"
-                    ? "text-warning border-warning/30"
-                    : ""
-              }
+              className={STOCK_BADGE_CLASS[getStockStatus(variant.effectiveStock)]}
             >
               {STOCK_STATUS_LABEL[getStockStatus(variant.effectiveStock)]}
             </Badge>
