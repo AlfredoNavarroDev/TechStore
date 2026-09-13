@@ -3,7 +3,8 @@
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { getOrders, type OrderView, type OrderStatus, type FulfillmentType } from "@/lib/api-client";
+import { getOrders, type OrderView, type FulfillmentType } from "@/lib/api-client";
+import { ORDER_STATUS_LABEL, ORDER_STATUS_BADGE_VARIANT } from "@/lib/order-status";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,31 +13,6 @@ import { Button } from "@/components/ui/button";
 // cart/page.tsx y checkout/page.tsx: useSession() del lado cliente, prompt
 // de login para visitantes sin sesión. El detalle de cada pedido se expande
 // inline (no hay ruta /orders/[id] separada en tasks.md).
-const STATUS_LABELS: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: "Pago pendiente",
-  PAID: "Pagado",
-  PREPARING: "En preparación",
-  OUT_FOR_DELIVERY: "En camino",
-  DELIVERED: "Entregado",
-  READY_FOR_PICKUP: "Listo para retiro",
-  PICKED_UP: "Retirado",
-  CANCELLED: "Cancelado",
-};
-
-// Estados terminales exitosos -> "default" (sólido); estados en curso ->
-// "secondary" (neutro); cancelación -> "destructive". No hay más valores en
-// el enum OrderStatus (lib/api-client.ts) que estos ocho.
-const STATUS_BADGE_VARIANT: Record<OrderStatus, "default" | "secondary" | "destructive"> = {
-  PENDING_PAYMENT: "secondary",
-  PAID: "secondary",
-  PREPARING: "secondary",
-  OUT_FOR_DELIVERY: "secondary",
-  DELIVERED: "default",
-  READY_FOR_PICKUP: "secondary",
-  PICKED_UP: "default",
-  CANCELLED: "destructive",
-};
-
 const FULFILLMENT_LABELS: Record<FulfillmentType, string> = {
   DELIVERY: "Envío a domicilio",
   PICKUP: "Retiro en tienda",
@@ -163,8 +139,8 @@ export default function OrdersPage() {
                       </p>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={STATUS_BADGE_VARIANT[order.status]}>
-                        {STATUS_LABELS[order.status] ?? order.status}
+                      <Badge variant={ORDER_STATUS_BADGE_VARIANT[order.status]}>
+                        {ORDER_STATUS_LABEL[order.status] ?? order.status}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right font-mono">

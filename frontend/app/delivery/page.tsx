@@ -7,8 +7,8 @@ import {
   getOrders,
   updateOrderStatus,
   type OrderView,
-  type OrderStatus,
 } from "@/lib/api-client";
+import { ORDER_STATUS_LABEL, ORDER_STATUS_BADGE_VARIANT } from "@/lib/order-status";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,32 +23,6 @@ import { Button } from "@/components/ui/button";
 // hace falta ningún query param. La única transición permitida para
 // DELIVERY es OUT_FOR_DELIVERY -> DELIVERED (contracts/api.md); cualquier
 // otro estado se muestra solo de lectura.
-const STATUS_LABELS: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: "Pago pendiente",
-  PAID: "Pagado",
-  PREPARING: "En preparación",
-  OUT_FOR_DELIVERY: "En camino",
-  DELIVERED: "Entregado",
-  READY_FOR_PICKUP: "Listo para retiro",
-  PICKED_UP: "Retirado",
-  CANCELLED: "Cancelado",
-};
-
-// Misma convención que (account)/orders/page.tsx: estados terminales
-// exitosos -> "default" (sólido); estados en curso -> "secondary" (neutro);
-// cancelación -> "destructive". Cubre los ocho valores del enum OrderStatus
-// (lib/api-client.ts), no hay más.
-const STATUS_BADGE_VARIANT: Record<OrderStatus, "default" | "secondary" | "destructive"> = {
-  PENDING_PAYMENT: "secondary",
-  PAID: "secondary",
-  PREPARING: "secondary",
-  OUT_FOR_DELIVERY: "secondary",
-  DELIVERED: "default",
-  READY_FOR_PICKUP: "secondary",
-  PICKED_UP: "default",
-  CANCELLED: "destructive",
-};
-
 function formatDate(iso: string): string {
   try {
     return new Date(iso).toLocaleDateString("es-PE", {
@@ -178,8 +152,8 @@ export default function DeliveryPage() {
                         {formatDate(order.createdAt)}
                       </p>
                     </div>
-                    <Badge variant={STATUS_BADGE_VARIANT[order.status]}>
-                      {STATUS_LABELS[order.status] ?? order.status}
+                    <Badge variant={ORDER_STATUS_BADGE_VARIANT[order.status]}>
+                      {ORDER_STATUS_LABEL[order.status] ?? order.status}
                     </Badge>
                   </div>
 

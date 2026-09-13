@@ -13,6 +13,7 @@ import {
   type FulfillmentType,
   type PublicUser,
 } from "@/lib/api-client";
+import { ORDER_STATUS_LABEL, ORDER_STATUS_BADGE_VARIANT } from "@/lib/order-status";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -32,32 +33,6 @@ import {
 // ya devuelve todos los pedidos para ADMIN (contracts/api.md §Pedidos).
 // Transiciones de estado espejadas del backend (orders.service.ts) solo
 // para UX — el servidor es la autoridad y las vuelve a validar.
-const STATUS_LABELS: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: "Pago pendiente",
-  PAID: "Pagado",
-  PREPARING: "En preparación",
-  OUT_FOR_DELIVERY: "En camino",
-  DELIVERED: "Entregado",
-  READY_FOR_PICKUP: "Listo para retiro",
-  PICKED_UP: "Retirado",
-  CANCELLED: "Cancelado",
-};
-
-// Misma convención que (account)/orders/page.tsx y delivery/page.tsx:
-// estados terminales exitosos -> "default" (sólido); estados en curso ->
-// "secondary" (neutro); cancelación -> "destructive". Cubre los ocho
-// valores del enum OrderStatus (lib/api-client.ts), no hay más.
-const STATUS_BADGE_VARIANT: Record<OrderStatus, "default" | "secondary" | "destructive"> = {
-  PENDING_PAYMENT: "secondary",
-  PAID: "secondary",
-  PREPARING: "secondary",
-  OUT_FOR_DELIVERY: "secondary",
-  DELIVERED: "default",
-  READY_FOR_PICKUP: "secondary",
-  PICKED_UP: "default",
-  CANCELLED: "destructive",
-};
-
 function getNextStatuses(
   status: OrderStatus,
   fulfillmentType: FulfillmentType,
@@ -252,8 +227,8 @@ export default function AdminOrdersPage() {
                       {order.id.slice(0, 8)}
                     </TableCell>
                     <TableCell className="align-top">
-                      <Badge variant={STATUS_BADGE_VARIANT[order.status]}>
-                        {STATUS_LABELS[order.status]}
+                      <Badge variant={ORDER_STATUS_BADGE_VARIANT[order.status]}>
+                        {ORDER_STATUS_LABEL[order.status]}
                       </Badge>
                     </TableCell>
                     <TableCell className="align-top text-muted-foreground">
@@ -331,7 +306,7 @@ export default function AdminOrdersPage() {
                             >
                               {nextStatuses.map((status) => (
                                 <option key={status} value={status}>
-                                  {STATUS_LABELS[status]}
+                                  {ORDER_STATUS_LABEL[status]}
                                 </option>
                               ))}
                             </select>
