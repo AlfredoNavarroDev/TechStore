@@ -8,7 +8,7 @@ import {
   updateOrderStatus,
   type OrderView,
 } from "@/lib/api-client";
-import { ORDER_STATUS_LABEL, ORDER_STATUS_BADGE_VARIANT } from "@/lib/order-status";
+import { ORDER_STATUS_LABEL, getOrderStatusBadgeProps } from "@/lib/order-status";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -152,7 +152,7 @@ export default function DeliveryPage() {
                         {formatDate(order.createdAt)}
                       </p>
                     </div>
-                    <Badge variant={ORDER_STATUS_BADGE_VARIANT[order.status]}>
+                    <Badge {...getOrderStatusBadgeProps(order.status)}>
                       {ORDER_STATUS_LABEL[order.status] ?? order.status}
                     </Badge>
                   </div>

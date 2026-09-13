@@ -13,18 +13,29 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   CANCELLED: "Cancelado",
 };
 
-// Mapeo original (pre-homologación) — Task 2 de este plan lo reemplaza por
-// getOrderStatusBadgeProps con colores semánticos reales.
-export const ORDER_STATUS_BADGE_VARIANT: Record<
-  OrderStatus,
-  "default" | "secondary" | "destructive"
-> = {
-  PENDING_PAYMENT: "secondary",
-  PAID: "secondary",
-  PREPARING: "secondary",
-  OUT_FOR_DELIVERY: "secondary",
-  DELIVERED: "default",
-  READY_FOR_PICKUP: "secondary",
-  PICKED_UP: "default",
-  CANCELLED: "destructive",
-};
+export interface OrderStatusBadgeProps {
+  variant: "outline" | "secondary" | "destructive";
+  className?: string;
+}
+
+// Homologación de colores (docs/superpowers/plans/2026-09-13-admin-badge-homologation.md):
+// PENDING_PAYMENT necesita atención -> warning. PAID/DELIVERED/PICKED_UP son
+// estados terminales exitosos -> success (antes usaban "default", el azul
+// primario, que no comunica "completado" sino "acción principal"). Los
+// estados en curso siguen neutros, CANCELLED sigue destructive.
+export function getOrderStatusBadgeProps(status: OrderStatus): OrderStatusBadgeProps {
+  switch (status) {
+    case "PENDING_PAYMENT":
+      return { variant: "outline", className: "text-warning border-warning/30" };
+    case "PAID":
+    case "DELIVERED":
+    case "PICKED_UP":
+      return { variant: "outline", className: "text-success border-success/30" };
+    case "PREPARING":
+    case "OUT_FOR_DELIVERY":
+    case "READY_FOR_PICKUP":
+      return { variant: "secondary" };
+    case "CANCELLED":
+      return { variant: "destructive" };
+  }
+}

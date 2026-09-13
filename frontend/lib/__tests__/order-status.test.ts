@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ORDER_STATUS_LABEL, ORDER_STATUS_BADGE_VARIANT } from "../order-status";
+import { ORDER_STATUS_LABEL, getOrderStatusBadgeProps } from "../order-status";
 import type { OrderStatus } from "../api-client";
 
 const ALL_STATUSES: OrderStatus[] = [
@@ -33,15 +33,29 @@ describe("ORDER_STATUS_LABEL", () => {
   });
 });
 
-describe("ORDER_STATUS_BADGE_VARIANT", () => {
-  it("matches today's variant mapping exactly (pure extraction, no recolor yet)", () => {
-    expect(ORDER_STATUS_BADGE_VARIANT.PENDING_PAYMENT).toBe("secondary");
-    expect(ORDER_STATUS_BADGE_VARIANT.PAID).toBe("secondary");
-    expect(ORDER_STATUS_BADGE_VARIANT.PREPARING).toBe("secondary");
-    expect(ORDER_STATUS_BADGE_VARIANT.OUT_FOR_DELIVERY).toBe("secondary");
-    expect(ORDER_STATUS_BADGE_VARIANT.DELIVERED).toBe("default");
-    expect(ORDER_STATUS_BADGE_VARIANT.READY_FOR_PICKUP).toBe("secondary");
-    expect(ORDER_STATUS_BADGE_VARIANT.PICKED_UP).toBe("default");
-    expect(ORDER_STATUS_BADGE_VARIANT.CANCELLED).toBe("destructive");
+describe("getOrderStatusBadgeProps", () => {
+  it("marks PENDING_PAYMENT as warning", () => {
+    expect(getOrderStatusBadgeProps("PENDING_PAYMENT")).toEqual({
+      variant: "outline",
+      className: "text-warning border-warning/30",
+    });
+  });
+
+  it("marks PAID, DELIVERED, and PICKED_UP as success", () => {
+    const expected = { variant: "outline", className: "text-success border-success/30" };
+    expect(getOrderStatusBadgeProps("PAID")).toEqual(expected);
+    expect(getOrderStatusBadgeProps("DELIVERED")).toEqual(expected);
+    expect(getOrderStatusBadgeProps("PICKED_UP")).toEqual(expected);
+  });
+
+  it("keeps PREPARING, OUT_FOR_DELIVERY, and READY_FOR_PICKUP neutral", () => {
+    const expected = { variant: "secondary" };
+    expect(getOrderStatusBadgeProps("PREPARING")).toEqual(expected);
+    expect(getOrderStatusBadgeProps("OUT_FOR_DELIVERY")).toEqual(expected);
+    expect(getOrderStatusBadgeProps("READY_FOR_PICKUP")).toEqual(expected);
+  });
+
+  it("keeps CANCELLED destructive", () => {
+    expect(getOrderStatusBadgeProps("CANCELLED")).toEqual({ variant: "destructive" });
   });
 });

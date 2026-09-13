@@ -13,7 +13,7 @@ import {
   type FulfillmentType,
   type PublicUser,
 } from "@/lib/api-client";
-import { ORDER_STATUS_LABEL, ORDER_STATUS_BADGE_VARIANT } from "@/lib/order-status";
+import { ORDER_STATUS_LABEL, getOrderStatusBadgeProps } from "@/lib/order-status";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -227,7 +227,7 @@ export default function AdminOrdersPage() {
                       {order.id.slice(0, 8)}
                     </TableCell>
                     <TableCell className="align-top">
-                      <Badge variant={ORDER_STATUS_BADGE_VARIANT[order.status]}>
+                      <Badge {...getOrderStatusBadgeProps(order.status)}>
                         {ORDER_STATUS_LABEL[order.status]}
                       </Badge>
                     </TableCell>

@@ -4,7 +4,7 @@ import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { getOrders, type OrderView, type FulfillmentType } from "@/lib/api-client";
-import { ORDER_STATUS_LABEL, ORDER_STATUS_BADGE_VARIANT } from "@/lib/order-status";
+import { ORDER_STATUS_LABEL, getOrderStatusBadgeProps } from "@/lib/order-status";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -139,7 +139,7 @@ export default function OrdersPage() {
                       </p>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={ORDER_STATUS_BADGE_VARIANT[order.status]}>
+                      <Badge {...getOrderStatusBadgeProps(order.status)}>
                         {ORDER_STATUS_LABEL[order.status] ?? order.status}
                       </Badge>
                     </TableCell>
