@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import type { ProductVariant } from "@/lib/api-client";
 import { addCartItem } from "@/lib/cart-client";
+import { Badge } from "@/components/ui/badge";
+import { getStockStatus, STOCK_STATUS_LABEL } from "@/lib/stock-status";
 
 function formatAttributes(attributes: Record<string, string>): string {
   return Object.values(attributes).join(" · ");
@@ -91,11 +93,22 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
           </div>
         );
       })()}
-      <p className="mt-1 text-sm text-muted-foreground">
-        {selected.stockQuantity > 0
-          ? `${selected.stockQuantity} en stock`
-          : "Sin stock"}
-      </p>
+      <Badge
+        variant={
+          getStockStatus(selected.effectiveStock ?? selected.stockQuantity) === "out"
+            ? "destructive"
+            : "outline"
+        }
+        className={`mt-1 ${
+          getStockStatus(selected.effectiveStock ?? selected.stockQuantity) === "available"
+            ? "text-success border-success/30"
+            : getStockStatus(selected.effectiveStock ?? selected.stockQuantity) === "low"
+              ? "text-warning border-warning/30"
+              : ""
+        }`}
+      >
+        {STOCK_STATUS_LABEL[getStockStatus(selected.effectiveStock ?? selected.stockQuantity)]}
+      </Badge>
 
       <div className="mt-4 flex items-center gap-3">
         <label htmlFor="quantity" className="text-sm text-muted-foreground">
