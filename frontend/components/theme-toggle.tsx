@@ -19,6 +19,12 @@ export function ThemeToggle() {
       size="icon"
       aria-label="Cambiar tema"
       disabled={!mounted}
+      // El estado `disabled` depende de si ya montó (necesario para no
+      // parpadear el ícono equivocado antes de conocer el tema real);
+      // React 19 en dev puede correr el efecto de mount antes de terminar
+      // de reconciliar la hidratación, lo que dispara un warning de
+      // mismatch inofensivo en este único atributo. Ver next-themes docs.
+      suppressHydrationWarning
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
     >
       {mounted && resolvedTheme === "dark" ? (
