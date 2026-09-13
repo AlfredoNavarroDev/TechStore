@@ -66,6 +66,34 @@ No se toca ningún contrato de API, ruta, ni `data-testid` existente (mismo crit
 
 Cada bloque: `npm run lint`, `npm run test`, `npm run build`, chequeo manual (light/dark, 3 roles).
 
+## Motion & polish (addendum)
+
+TechStore es mayormente **Operate mode** (catálogo, carrito, checkout, cuentas, admin son pantallas de tarea, no de marketing) — solo el hero del home tiene un componente de venta/persuasión. Por eso las reglas de copy/landing de `design-taste-frontend` (límite de palabras en hero, ban de eyebrows, etc.) **no aplican** fuera de esa pieza puntual; el resto usa las guías de animación/accesibilidad de `ui-ux-pro-max`, `emil-design-eng`, Vercel (`nextjs`, React best practices, `shadcn`) y Web Interface Guidelines.
+
+### Reglas globales
+
+- Animar solo `transform`/`opacity`. Nunca `transition: all`, nunca animar `width/height/top/left`.
+- 150-300ms para micro-interacciones; `ease-out` en entradas, `ease-in-out` en movimiento en pantalla. Sin `ease-in` (se siente lento/con delay).
+- Honrar `prefers-reduced-motion`: toda animación más allá de un fade/color simple se reduce o apaga.
+- `focus-visible:ring-*` en todo elemento interactivo — nunca `outline-none` sin reemplazo.
+- Loading: texto termina en "…" ("Guardando…"); el botón de submit se deshabilita recién al iniciar el request (no antes) y muestra spinner mientras dura.
+- Interactividad aislada en Client Components "leaf" chicos (ej. el badge del carrito), no en todo `SiteHeader`/`layout` — Server Components no llevan `"use client"` innecesario (regla RSC de `vercel:nextjs`/React best practices).
+
+### Aplicado a los componentes de esta spec
+
+- **`ProductCard`**: `active:scale-[0.98]` en el link completo (feedback de press); imagen con `hover:scale-[1.03] transition-transform duration-300 ease-out` dentro del `overflow-hidden` ya existente; el `hover:border-primary/50` actual suma `transition-colors duration-200` explícito.
+- **`CategoryIconStrip`**: entrada en cascada (~40ms por ítem) vía CSS `animation-delay` por `nth-child` — sin JS, sigue siendo Server Component.
+- **`HeroBanner`**: una sola entrada (opacity + `translateY(8px)`, ~400ms ease-out) al montar. Sin parallax ni scroll-hijack — es un banner funcional (lleva a una categoría/oferta), no una pieza de scrollytelling.
+- **Añadir al carrito**: botón deshabilitado + spinner mientras corre el Server Action; al confirmar, toast de `sonner` (ya instalado) + el badge de cantidad en el header hace un "bump" de escala (1 → 1.15 → 1, ~250ms) en un Client Component chico que envuelve solo el badge.
+- **Badges de stock/descuento**: color + texto siempre juntos (ya cumplido en el spec — nunca color solo). Sin animación, son indicadores de estado.
+- **Dropdowns/Sheets/Dialogs** (admin, cuentas): ya animados vía Radix/shadcn (`data-state` + tailwindcss-animate) con origen desde el trigger, duración 150-250ms — no se tocan.
+- **Touch targets**: iconos de carrito/hamburguesa/theme-toggle necesitan área de toque ≥44×44px aunque el ícono visual sea 20-24px (padding en el botón, no agrandar el ícono).
+
+### Fuera de alcance
+
+- Reglas de copy/landing de `design-taste-frontend` (em-dash, límite de palabras de hero, eyebrows, bans de layout de marketing) fuera del hero del home.
+- GSAP / scroll-hijacking — no hace falta scrollytelling en catálogo/checkout.
+
 ## Preguntas abiertas / a confirmar en implementación
 
 - ¿Home y catálogo son la misma ruta (`/`) o se separan (`/` = landing con hero, `/catalogo` = grid+filtros puro)? Definir antes de tocar rutas — **no cambiar la URL de catálogo** si algo depende de ella (revisar tests/links antes).
