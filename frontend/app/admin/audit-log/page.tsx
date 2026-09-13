@@ -32,7 +32,7 @@ const OPERATION_LABELS: Record<AuditOperation, string> = {
   DELETE: "Eliminación",
 };
 
-// Task 21 — misma convención que STATUS_BADGE_VARIANT en admin/orders/page.tsx:
+// Task 21 — misma convención de variants que lib/order-status.ts:
 // creación -> "default" (sólido, evento positivo); actualización -> "secondary"
 // (neutro); eliminación -> "destructive". Cubre los tres valores del enum
 // AuditOperation (lib/api-client.ts), no hay más.
