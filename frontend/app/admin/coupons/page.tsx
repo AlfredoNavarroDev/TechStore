@@ -14,6 +14,7 @@ import {
 } from "@/lib/api-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ActiveBadge } from "@/components/active-badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -518,16 +519,7 @@ export default function AdminCouponsPage() {
                     {formatDateTime(coupon.validFrom)} → {formatDateTime(coupon.validUntil)}
                   </TableCell>
                   <TableCell>
-                    <Badge
-                      variant={coupon.active ? "secondary" : "outline"}
-                      className={
-                        coupon.active
-                          ? "bg-success/10 text-success dark:bg-success/20"
-                          : "text-muted-foreground"
-                      }
-                    >
-                      {coupon.active ? "Activo" : "Inactivo"}
-                    </Badge>
+                    <ActiveBadge active={coupon.active} activeLabel="Activo" inactiveLabel="Inactivo" />
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">

@@ -15,8 +15,8 @@ import {
   type CreatePromotionInput,
   type Category,
 } from "@/lib/api-client";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ActiveBadge } from "@/components/active-badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -572,16 +572,7 @@ export default function AdminPromotionsPage() {
                     {formatDateTime(promotion.validFrom)} → {formatDateTime(promotion.validUntil)}
                   </TableCell>
                   <TableCell>
-                    <Badge
-                      variant={promotion.active ? "secondary" : "outline"}
-                      className={
-                        promotion.active
-                          ? "bg-success/10 text-success dark:bg-success/20"
-                          : "text-muted-foreground"
-                      }
-                    >
-                      {promotion.active ? "Activa" : "Inactiva"}
-                    </Badge>
+                    <ActiveBadge active={promotion.active} activeLabel="Activa" inactiveLabel="Inactiva" />
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-2">
