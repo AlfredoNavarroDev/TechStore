@@ -14,3 +14,9 @@ export const STOCK_STATUS_LABEL: Record<StockStatus, string> = {
   low: "Poco stock",
   out: "Agotado",
 };
+
+export const STOCK_BADGE_CLASS: Record<StockStatus, string> = {
+  available: "text-success border-success/30",
+  low: "text-warning border-warning/30",
+  out: "",
+};

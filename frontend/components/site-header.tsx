@@ -34,7 +34,7 @@ function initials(name?: string | null) {
 export function SiteHeader() {
   const { data: session, status } = useSession();
   const { count: cartCount, setCount: setCartCount } = useCartCount();
-  const previousCount = useRef(cartCount);
+  const previousCount = useRef<number | null>(null);
   const [isBumping, setIsBumping] = useState(false);
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export function SiteHeader() {
   }, [status, session?.accessToken, setCartCount]);
 
   useEffect(() => {
-    if (cartCount > previousCount.current) {
+    if (previousCount.current !== null && cartCount > previousCount.current) {
       setIsBumping(true);
       const timeout = setTimeout(() => setIsBumping(false), 300);
       previousCount.current = cartCount;

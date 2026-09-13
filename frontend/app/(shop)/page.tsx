@@ -50,7 +50,7 @@ export default async function CatalogPage({
         <Button type="submit">Filtrar</Button>
       </form>
 
-      <div id="catalogo" className="mt-8">
+      <div id="catalogo" className="mt-8 scroll-mt-20">
         {products.data.length === 0 ? (
           <p data-testid="empty-state" className="text-sm text-muted-foreground">
             No encontramos productos con esos filtros.

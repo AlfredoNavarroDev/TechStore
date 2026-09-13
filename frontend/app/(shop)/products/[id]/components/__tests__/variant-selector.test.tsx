@@ -57,6 +57,22 @@ describe("VariantSelector stock badge", () => {
     );
     expect(screen.getByText("Agotado")).toBeInTheDocument();
   });
+
+  it("shows 'Agotado' and disables add-to-cart when stockQuantity is nonzero but effectiveStock is 0 (fully held)", () => {
+    useSessionMock.mockReturnValue({
+      data: { accessToken: "tok" },
+      status: "authenticated",
+    });
+    render(
+      <CartCountProvider>
+        <VariantSelector
+          variants={[{ ...baseVariant, stockQuantity: 10, effectiveStock: 0 }]}
+        />
+      </CartCountProvider>,
+    );
+    expect(screen.getByText("Agotado")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /agregar al carrito/i })).toBeDisabled();
+  });
 });
 
 describe("VariantSelector add-to-cart / shared cart count", () => {

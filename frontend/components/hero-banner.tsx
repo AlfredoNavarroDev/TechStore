@@ -12,7 +12,7 @@ export function HeroBanner() {
       <p className="mt-2 max-w-prose text-sm text-muted-foreground">
         Laptops, componentes y accesorios con stock real y precios actualizados.
       </p>
-      <Button asChild className="mt-4 active:scale-[0.97] transition-transform duration-150">
+      <Button asChild className="mt-4 motion-safe:active:scale-[0.97] transition-transform duration-150">
         <Link href="#catalogo">Ver catálogo</Link>
       </Button>
     </div>

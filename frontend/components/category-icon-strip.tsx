@@ -16,12 +16,12 @@ export function CategoryIconStrip({ categories }: { categories: Category[] }) {
         return (
           <Link
             key={category.id}
-            href={`/?category=${category.slug}`}
+            href={`/?category=${encodeURIComponent(category.slug)}`}
             className="motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 flex shrink-0 flex-col items-center gap-2 text-center"
             style={{ animationDelay: `${index * 40}ms`, animationFillMode: "backwards" }}
           >
             <span className="flex h-16 w-16 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors duration-200 hover:bg-primary/20">
-              <Icon className="h-6 w-6" strokeWidth={1.5} />
+              <Icon className="h-6 w-6" />
             </span>
             <span className="text-xs text-muted-foreground">{category.name}</span>
           </Link>

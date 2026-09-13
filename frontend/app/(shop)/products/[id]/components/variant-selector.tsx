@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 import type { ProductVariant } from "@/lib/api-client";
 import { addCartItem } from "@/lib/cart-client";
 import { Badge } from "@/components/ui/badge";
-import { getStockStatus, STOCK_STATUS_LABEL } from "@/lib/stock-status";
+import { getStockStatus, STOCK_BADGE_CLASS, STOCK_STATUS_LABEL } from "@/lib/stock-status";
 import { useCartCount } from "@/lib/cart-count-context";
 
 function formatAttributes(attributes: Record<string, string>): string {
@@ -28,6 +28,8 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
   if (!selected) {
     return null;
   }
+
+  const availableStock = selected.effectiveStock ?? selected.stockQuantity;
 
   function selectVariant(id: string) {
     setSelectedId(id);
@@ -97,20 +99,10 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
         );
       })()}
       <Badge
-        variant={
-          getStockStatus(selected.effectiveStock ?? selected.stockQuantity) === "out"
-            ? "destructive"
-            : "outline"
-        }
-        className={`mt-1 ${
-          getStockStatus(selected.effectiveStock ?? selected.stockQuantity) === "available"
-            ? "text-success border-success/30"
-            : getStockStatus(selected.effectiveStock ?? selected.stockQuantity) === "low"
-              ? "text-warning border-warning/30"
-              : ""
-        }`}
+        variant={getStockStatus(availableStock) === "out" ? "destructive" : "outline"}
+        className={`mt-1 ${STOCK_BADGE_CLASS[getStockStatus(availableStock)]}`}
       >
-        {STOCK_STATUS_LABEL[getStockStatus(selected.effectiveStock ?? selected.stockQuantity)]}
+        {STOCK_STATUS_LABEL[getStockStatus(availableStock)]}
       </Badge>
 
       <div className="mt-4 flex items-center gap-3">
@@ -121,12 +113,12 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
           id="quantity"
           type="number"
           min={1}
-          max={selected.stockQuantity || 1}
+          max={availableStock || 1}
           value={quantity}
-          disabled={selected.stockQuantity === 0}
+          disabled={availableStock === 0}
           onChange={(e) => {
             const value = Number(e.target.value);
-            const max = selected.stockQuantity || 1;
+            const max = availableStock || 1;
             setQuantity(Math.min(Math.max(value, 1), max));
           }}
           className="w-20 rounded-md border border-input bg-transparent px-3 py-2 text-sm text-foreground disabled:opacity-50"
@@ -144,7 +136,7 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
         <button
           type="button"
           onClick={handleAddToCart}
-          disabled={selected.stockQuantity === 0 || isAdding}
+          disabled={availableStock === 0 || isAdding}
           className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
         >
           {isAdding ? "Agregando..." : "Agregar al carrito"}

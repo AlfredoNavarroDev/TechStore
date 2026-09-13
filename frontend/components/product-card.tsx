@@ -3,13 +3,7 @@ import Link from "next/link";
 import type { Product } from "@/lib/api-client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { getStockStatus, STOCK_STATUS_LABEL } from "@/lib/stock-status";
-
-const STOCK_BADGE_CLASS: Record<ReturnType<typeof getStockStatus>, string> = {
-  available: "text-success border-success/30",
-  low: "text-warning border-warning/30",
-  out: "",
-};
+import { getStockStatus, STOCK_BADGE_CLASS, STOCK_STATUS_LABEL } from "@/lib/stock-status";
 
 export function ProductCard({ product }: { product: Product }) {
   const thumbnail = product.images[0];
@@ -38,7 +32,7 @@ export function ProductCard({ product }: { product: Product }) {
   const stockStatus = getStockStatus(cheapestVariant?.effectiveStock ?? 0);
 
   return (
-    <Link href={`/products/${product.id}`} className="block active:scale-[0.98] transition-transform duration-150">
+    <Link href={`/products/${product.id}`} className="block motion-safe:active:scale-[0.98] transition-transform duration-150">
       <Card className="overflow-hidden transition-colors duration-200 hover:border-primary/50">
         <div className="relative aspect-square w-full overflow-hidden bg-muted">
           {thumbnail ? (
@@ -47,14 +41,14 @@ export function ProductCard({ product }: { product: Product }) {
               alt={product.name}
               fill
               sizes="(min-width: 768px) 33vw, 50vw"
-              className="object-cover transition-transform duration-300 ease-out hover:scale-[1.03]"
+              className="object-cover transition-transform duration-300 ease-out motion-safe:hover:scale-[1.03]"
             />
           ) : (
             <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
               Sin foto
             </div>
           )}
-          {discountPercent !== null && (
+          {discountPercent !== null && discountPercent >= 1 && (
             <Badge variant="destructive" className="absolute right-2 top-2">
               -{discountPercent}%
             </Badge>
