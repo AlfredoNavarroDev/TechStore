@@ -15,7 +15,7 @@
 - No backend contract changes: use only fields that already exist on `Product`/`ProductVariant`/`Category` (`frontend/lib/api-client.ts`) — `brand`, `effectiveStock`, `effectivePriceCents`, `priceCents`, `category.slug`. No new API params (`getProducts` only supports `category`/`q`/`page` — confirmed, do not add a price/brand filter UI).
 - No route/URL changes: home and catalog stay the same route (`(shop)/page.tsx` → `/`). No changes to `data-testid="empty-state"` or any other existing `data-testid`/role/text that current tests assert on.
 - Stock-status thresholds (frontend-only, no backend field): `effectiveStock === 0` → `"out"`, `effectiveStock < 5` → `"low"`, otherwise `"available"`.
-- Motion rules (from the spec addendum): animate only `transform`/`opacity`; 150-300ms, `ease-out` on entrances; wrap any animation beyond a simple fade/color change so it respects `prefers-reduced-motion` (Tailwind `motion-reduce:`/`motion-safe:` variants); no new animation library — use Tailwind transitions/keyframes and the already-installed `tw-animate-css` utility classes.
+- Motion rules (from the spec addendum): for entrance/interactive movement (scale, translate, fade) animate only `transform`/`opacity`, never layout-affecting properties (`width`/`height`/`top`/`left`); 150-300ms, `ease-out` on entrances. Cheap, non-layout color transitions (`transition-colors` on hover border/background/text, e.g. the pre-existing `hover:border-primary/50` on catalog cards) are explicitly allowed and exempt from the transform/opacity restriction — they don't cause reflow, which is what that restriction exists to prevent. Wrap any transform/scale/translate animation (not plain color transitions) so it respects `prefers-reduced-motion` (Tailwind `motion-reduce:`/`motion-safe:` variants). No new animation library — use Tailwind transitions/keyframes and the already-installed `tw-animate-css` utility classes.
 - Every task must leave `npm run lint`, `npm run test -- --run`, and `npm run build` passing in `frontend/` before moving to the next task.
 - Out of scope for this plan (flag to the user as a follow-up plan, not done here): homologating status badges across the 7 admin pages and the account pages to the new stock/success/warning palette. That is a separate, independent piece of work spanning many files with its own review cycle — do not fold it into these tasks.
 
@@ -1128,7 +1128,7 @@ function renderHeader() {
 }
 ```
 
-Replace every occurrence of `render(<SiteHeader />)` in this file (there are 5: lines 19, 29, 47, 60, 73, 82 per the current file — replace each one) with `renderHeader()`.
+Replace every occurrence of `render(<SiteHeader />)` in this file (there are 6: lines 19, 29, 47, 60, 73, 82 per the current file — replace each one) with `renderHeader()`.
 
 - [ ] **Step 7: Run the header tests to confirm they still pass (regression check before changing site-header.tsx)**
 
