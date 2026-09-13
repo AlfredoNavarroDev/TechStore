@@ -43,4 +43,46 @@ describe("ProductCard", () => {
     expect(screen.getByText("S/ 5099.00")).toBeInTheDocument();
     expect(screen.getByText("Desde S/ 4499.00")).toBeInTheDocument();
   });
+
+  it("shows the brand when present", () => {
+    render(<ProductCard product={baseProduct} />);
+    expect(screen.getByText("ASUS")).toBeInTheDocument();
+  });
+
+  it("does not render a brand line when brand is null", () => {
+    render(<ProductCard product={{ ...baseProduct, brand: null }} />);
+    expect(screen.queryByText("ASUS")).not.toBeInTheDocument();
+  });
+
+  it("shows an 'Agotado' stock badge when effectiveStock is 0", () => {
+    const outOfStock: Product = {
+      ...baseProduct,
+      variants: [{ ...baseProduct.variants[0], effectiveStock: 0 }],
+    };
+    render(<ProductCard product={outOfStock} />);
+    expect(screen.getByText("Agotado")).toBeInTheDocument();
+  });
+
+  it("shows a 'Poco stock' badge when effectiveStock is below 5", () => {
+    const lowStock: Product = {
+      ...baseProduct,
+      variants: [{ ...baseProduct.variants[0], effectiveStock: 3 }],
+    };
+    render(<ProductCard product={lowStock} />);
+    expect(screen.getByText("Poco stock")).toBeInTheDocument();
+  });
+
+  it("shows a 'Disponible' badge when effectiveStock is 5 or more", () => {
+    render(<ProductCard product={baseProduct} />);
+    expect(screen.getByText("Disponible")).toBeInTheDocument();
+  });
+
+  it("shows a discount percentage badge when discounted", () => {
+    const discounted: Product = {
+      ...baseProduct,
+      variants: [{ ...baseProduct.variants[0], effectivePriceCents: 254950 }],
+    };
+    render(<ProductCard product={discounted} />);
+    expect(screen.getByText("-50%")).toBeInTheDocument();
+  });
 });
