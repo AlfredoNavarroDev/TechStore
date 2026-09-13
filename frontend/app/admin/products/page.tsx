@@ -19,6 +19,7 @@ import {
   type ProductVariant,
 } from "@/lib/api-client";
 import { Badge } from "@/components/ui/badge";
+import { getStockStatus, STOCK_BADGE_CLASS, STOCK_STATUS_LABEL } from "@/lib/stock-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -191,9 +192,18 @@ function VariantRow({
           />
         </div>
         {typeof variant.effectiveStock === "number" && (
-          <p className="text-xs text-muted-foreground">
-            Disponible (con holds): <span className="font-mono">{variant.effectiveStock}</span>
-          </p>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <span>Disponible (con holds):</span>
+            <span className="font-mono">{variant.effectiveStock}</span>
+            <Badge
+              variant={
+                getStockStatus(variant.effectiveStock) === "out" ? "destructive" : "outline"
+              }
+              className={STOCK_BADGE_CLASS[getStockStatus(variant.effectiveStock)]}
+            >
+              {STOCK_STATUS_LABEL[getStockStatus(variant.effectiveStock)]}
+            </Badge>
+          </div>
         )}
         <div className="ml-auto flex gap-2">
           <Button type="button" size="sm" onClick={handleSave} disabled={isSaving}>
