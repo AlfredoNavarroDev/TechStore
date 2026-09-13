@@ -1,15 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { VariantSelector } from "../variant-selector";
 import type { ProductVariant } from "@/lib/api-client";
-import { CartCountProvider } from "@/lib/cart-count-context";
+import { CartCountProvider, useCartCount } from "@/lib/cart-count-context";
 
 const useSessionMock = vi.fn();
 vi.mock("next-auth/react", () => ({
   useSession: () => useSessionMock(),
 }));
+const addCartItemMock = vi.fn().mockResolvedValue({ items: [] });
 vi.mock("@/lib/cart-client", () => ({
-  addCartItem: vi.fn().mockResolvedValue({ items: [] }),
+  addCartItem: (...args: unknown[]) => addCartItemMock(...args),
 }));
 
 const baseVariant: ProductVariant = {
@@ -19,6 +21,11 @@ const baseVariant: ProductVariant = {
   stockQuantity: 10,
   effectiveStock: 10,
 };
+
+function CartCountReader() {
+  const { count } = useCartCount();
+  return <span data-testid="shared-count">{count}</span>;
+}
 
 describe("VariantSelector stock badge", () => {
   it("shows 'Disponible' when effectiveStock is 5 or more", () => {
@@ -49,5 +56,30 @@ describe("VariantSelector stock badge", () => {
       </CartCountProvider>,
     );
     expect(screen.getByText("Agotado")).toBeInTheDocument();
+  });
+});
+
+describe("VariantSelector add-to-cart / shared cart count", () => {
+  it("publishes the real cart total from the addCartItem response to the shared count", async () => {
+    useSessionMock.mockReturnValue({
+      data: { accessToken: "tok" },
+      status: "authenticated",
+    });
+    addCartItemMock.mockResolvedValueOnce({
+      items: [{ quantity: 2 }, { quantity: 1 }],
+    });
+
+    render(
+      <CartCountProvider>
+        <VariantSelector variants={[baseVariant]} />
+        <CartCountReader />
+      </CartCountProvider>,
+    );
+
+    expect(screen.getByTestId("shared-count")).toHaveTextContent("0");
+
+    await userEvent.click(screen.getByRole("button", { name: /agregar al carrito/i }));
+
+    expect(await screen.findByTestId("shared-count")).toHaveTextContent("3");
   });
 });

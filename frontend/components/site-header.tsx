@@ -106,8 +106,8 @@ export function SiteHeader() {
               <ShoppingCart className="h-4 w-4" />
               {cartCount > 0 && (
                 <Badge
-                  className={`absolute -right-1 -top-1 h-4 min-w-4 justify-center rounded-full px-1 text-[10px] transition-transform duration-200 motion-safe:${
-                    isBumping ? "scale-125" : "scale-100"
+                  className={`absolute -right-1 -top-1 h-4 min-w-4 justify-center rounded-full px-1 text-[10px] transition-transform duration-200 ${
+                    isBumping ? "motion-safe:scale-125" : "motion-safe:scale-100"
                   }`}
                 >
                   {cartCount}
