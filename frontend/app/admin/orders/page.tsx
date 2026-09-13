@@ -13,6 +13,16 @@ import {
   type FulfillmentType,
   type PublicUser,
 } from "@/lib/api-client";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 // T080 — panel admin: asignación de repartidor + avance de estado de
 // pedidos (US5, FR-022/FR-023). Mismo patrón de auth client-side que
@@ -33,15 +43,19 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
   CANCELLED: "Cancelado",
 };
 
-const STATUS_BADGE_CLASSES: Record<OrderStatus, string> = {
-  PENDING_PAYMENT: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
-  PAID: "bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400",
-  PREPARING: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400",
-  OUT_FOR_DELIVERY: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400",
-  DELIVERED: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400",
-  READY_FOR_PICKUP: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-400",
-  PICKED_UP: "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400",
-  CANCELLED: "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400",
+// Misma convención que (account)/orders/page.tsx y delivery/page.tsx:
+// estados terminales exitosos -> "default" (sólido); estados en curso ->
+// "secondary" (neutro); cancelación -> "destructive". Cubre los ocho
+// valores del enum OrderStatus (lib/api-client.ts), no hay más.
+const STATUS_BADGE_VARIANT: Record<OrderStatus, "default" | "secondary" | "destructive"> = {
+  PENDING_PAYMENT: "secondary",
+  PAID: "secondary",
+  PREPARING: "secondary",
+  OUT_FOR_DELIVERY: "secondary",
+  DELIVERED: "default",
+  READY_FOR_PICKUP: "secondary",
+  PICKED_UP: "default",
+  CANCELLED: "destructive",
 };
 
 function getNextStatuses(
@@ -169,38 +183,25 @@ export default function AdminOrdersPage() {
   }
 
   if (sessionStatus === "loading") {
-    return (
-      <div className="mx-auto w-full max-w-6xl px-6 py-10">
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">Cargando...</p>
-      </div>
-    );
+    return <p className="text-sm text-muted-foreground">Cargando...</p>;
   }
 
   if (sessionStatus !== "authenticated") {
     return (
-      <div className="mx-auto w-full max-w-6xl px-6 py-10">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Pedidos</h1>
-        <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
-          Inicia sesión para administrar pedidos.
-        </p>
-        <Link
-          href="/api/auth/signin"
-          className="mt-4 inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
-        >
-          Iniciar sesión
-        </Link>
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">Inicia sesión para administrar pedidos.</p>
+        <Button asChild>
+          <Link href="/api/auth/signin">Iniciar sesión</Link>
+        </Button>
       </div>
     );
   }
 
   if (!isAdmin) {
     return (
-      <div className="mx-auto w-full max-w-6xl px-6 py-10">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Pedidos</h1>
-        <p className="mt-4 text-sm text-red-600 dark:text-red-500">
-          Acceso denegado: esta vista es solo para administradores.
-        </p>
-      </div>
+      <p className="text-sm text-destructive">
+        Acceso denegado: esta vista es solo para administradores.
+      </p>
     );
   }
 
@@ -209,36 +210,35 @@ export default function AdminOrdersPage() {
   const couriers = deliveryUsers ?? [];
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-6 py-10">
-      <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Pedidos</h1>
+    <div className="space-y-6">
+      {isLoading && <p className="text-sm text-muted-foreground">Cargando pedidos...</p>}
 
-      {isLoading && (
-        <p className="mt-8 text-sm text-zinc-500 dark:text-zinc-400">Cargando pedidos...</p>
-      )}
-
-      {error && <p className="mt-8 text-sm text-red-600 dark:text-red-500">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
 
       {isEmpty && (
-        <p data-testid="orders-empty" className="mt-10 text-sm text-zinc-500 dark:text-zinc-400">
+        <div
+          data-testid="orders-empty"
+          className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
+        >
           No hay pedidos registrados.
-        </p>
+        </div>
       )}
 
       {!isLoading && !error && !isEmpty && (
-        <div className="mt-8 overflow-x-auto">
-          <table className="w-full min-w-[960px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-zinc-200 text-xs font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-                <th className="py-2 pr-4">Pedido</th>
-                <th className="py-2 pr-4">Estado</th>
-                <th className="py-2 pr-4">Tipo</th>
-                <th className="py-2 pr-4">Total</th>
-                <th className="py-2 pr-4">Repartidor</th>
-                <th className="py-2 pr-4">Creado</th>
-                <th className="py-2 pr-4">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <div className="rounded-lg border border-border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Pedido</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead>Total</TableHead>
+                <TableHead>Repartidor</TableHead>
+                <TableHead>Creado</TableHead>
+                <TableHead>Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {list.map((order) => {
                 const nextStatuses = getNextStatuses(order.status, order.fulfillmentType);
                 const isTerminal = nextStatuses.length === 0;
@@ -247,24 +247,22 @@ export default function AdminOrdersPage() {
                 );
 
                 return (
-                  <tr key={order.id} data-testid="order-row">
-                    <td className="py-3 pr-4 align-top font-mono text-xs text-zinc-600 dark:text-zinc-400">
+                  <TableRow key={order.id} data-testid="order-row">
+                    <TableCell className="align-top font-mono text-xs text-muted-foreground">
                       {order.id.slice(0, 8)}
-                    </td>
-                    <td className="py-3 pr-4 align-top">
-                      <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_BADGE_CLASSES[order.status]}`}
-                      >
+                    </TableCell>
+                    <TableCell className="align-top">
+                      <Badge variant={STATUS_BADGE_VARIANT[order.status]}>
                         {STATUS_LABELS[order.status]}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-4 align-top text-zinc-600 dark:text-zinc-400">
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="align-top text-muted-foreground">
                       {order.fulfillmentType === "DELIVERY" ? "Delivery" : "Retiro en tienda"}
-                    </td>
-                    <td className="py-3 pr-4 align-top text-zinc-900 dark:text-zinc-50">
+                    </TableCell>
+                    <TableCell className="align-top font-mono text-foreground">
                       {formatMoney(order.totalCents, order.currency)}
-                    </td>
-                    <td className="py-3 pr-4 align-top text-zinc-600 dark:text-zinc-400">
+                    </TableCell>
+                    <TableCell className="align-top text-muted-foreground">
                       {order.fulfillmentType === "DELIVERY" ? (
                         assignedCourier ? (
                           courierLabel(assignedCourier)
@@ -274,13 +272,13 @@ export default function AdminOrdersPage() {
                           "Sin asignar"
                         )
                       ) : (
-                        <span className="text-xs text-zinc-400 dark:text-zinc-600">—</span>
+                        <span className="text-xs text-muted-foreground/70">—</span>
                       )}
-                    </td>
-                    <td className="py-3 pr-4 align-top text-zinc-600 dark:text-zinc-400">
+                    </TableCell>
+                    <TableCell className="align-top text-muted-foreground">
                       {formatDateTime(order.createdAt)}
-                    </td>
-                    <td className="py-3 pr-4 align-top">
+                    </TableCell>
+                    <TableCell className="align-top">
                       <div className="flex flex-col gap-3">
                         {order.fulfillmentType === "DELIVERY" && (
                           <div className="flex flex-wrap items-center gap-2">
@@ -292,7 +290,7 @@ export default function AdminOrdersPage() {
                                   [order.id]: e.target.value,
                                 }))
                               }
-                              className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                              className="h-8 rounded-md border border-input bg-transparent px-2 text-xs text-foreground"
                             >
                               <option value="">Seleccionar repartidor...</option>
                               {couriers.map((courier) => (
@@ -301,24 +299,22 @@ export default function AdminOrdersPage() {
                                 </option>
                               ))}
                             </select>
-                            <button
+                            <Button
                               type="button"
+                              size="sm"
                               onClick={() => handleAssign(order)}
                               disabled={
                                 assigningId === order.id ||
                                 !selectedCourier[order.id] ||
                                 selectedCourier[order.id] === order.assignedDeliveryUserId
                               }
-                              className="rounded-md bg-zinc-900 px-3 py-1 text-xs font-medium text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900"
                             >
                               Asignar
-                            </button>
+                            </Button>
                           </div>
                         )}
                         {assignErrors[order.id] && (
-                          <p className="text-xs text-red-600 dark:text-red-500">
-                            {assignErrors[order.id]}
-                          </p>
+                          <p className="text-xs text-destructive">{assignErrors[order.id]}</p>
                         )}
 
                         {!isTerminal && (
@@ -331,7 +327,7 @@ export default function AdminOrdersPage() {
                                   [order.id]: e.target.value as OrderStatus,
                                 }))
                               }
-                              className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                              className="h-8 rounded-md border border-input bg-transparent px-2 text-xs text-foreground"
                             >
                               {nextStatuses.map((status) => (
                                 <option key={status} value={status}>
@@ -339,28 +335,27 @@ export default function AdminOrdersPage() {
                                 </option>
                               ))}
                             </select>
-                            <button
+                            <Button
                               type="button"
+                              size="sm"
+                              variant="outline"
                               onClick={() => handleStatusChange(order)}
                               disabled={updatingStatusId === order.id}
-                              className="rounded-md border border-zinc-300 px-3 py-1 text-xs font-medium text-zinc-700 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300"
                             >
                               Actualizar estado
-                            </button>
+                            </Button>
                           </div>
                         )}
                         {statusErrors[order.id] && (
-                          <p className="text-xs text-red-600 dark:text-red-500">
-                            {statusErrors[order.id]}
-                          </p>
+                          <p className="text-xs text-destructive">{statusErrors[order.id]}</p>
                         )}
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </div>

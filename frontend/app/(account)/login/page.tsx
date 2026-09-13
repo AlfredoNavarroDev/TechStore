@@ -5,6 +5,11 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 // T065 — login por Credentials (contra POST /auth/login vía NextAuth, T064) y
 // por Google (redirige a Google, T062). callbackUrl viene de dónde el visitante
@@ -48,87 +53,73 @@ function LoginForm() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-md px-6 py-10">
-      <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
-        Iniciar sesión
-      </h1>
+    <div className="px-6 py-10">
+      <Card className="mx-auto mt-16 max-w-sm">
+        <CardContent className="space-y-6">
+          <h1 className="text-2xl font-semibold text-foreground">Iniciar sesión</h1>
 
-      <form onSubmit={handleSubmit} className="mt-8 space-y-4" noValidate>
-        <div>
-          <label
-            htmlFor="email"
-            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="password">Contraseña</Label>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription data-testid="login-error">{error}</AlertDescription>
+              </Alert>
+            )}
+
+            <Button type="submit" data-testid="login-submit" disabled={isSubmitting} className="w-full">
+              {isSubmitting ? "Ingresando..." : "Ingresar"}
+            </Button>
+          </form>
+
+          <div className="flex items-center gap-3">
+            <div className="h-px flex-1 bg-border" />
+            <span className="text-xs text-muted-foreground">o</span>
+            <div className="h-px flex-1 bg-border" />
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleGoogleSignIn}
+            disabled={isGoogleSubmitting}
+            className="w-full"
           >
-            Email
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
-          />
-        </div>
+            {isGoogleSubmitting ? "Redirigiendo..." : "Continuar con Google"}
+          </Button>
 
-        <div>
-          <label
-            htmlFor="password"
-            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-          >
-            Contraseña
-          </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
-          />
-        </div>
-
-        {error && (
-          <p data-testid="login-error" className="text-sm text-red-600 dark:text-red-500">
-            {error}
+          <p className="text-center text-sm text-muted-foreground">
+            ¿No tenés cuenta?{" "}
+            <Link href="/register" className="font-medium text-foreground">
+              Registrate
+            </Link>
           </p>
-        )}
-
-        <button
-          type="submit"
-          data-testid="login-submit"
-          disabled={isSubmitting}
-          className="w-full rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900"
-        >
-          {isSubmitting ? "Ingresando..." : "Ingresar"}
-        </button>
-      </form>
-
-      <div className="mt-6 flex items-center gap-3">
-        <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
-        <span className="text-xs text-zinc-500 dark:text-zinc-400">o</span>
-        <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
-      </div>
-
-      <button
-        type="button"
-        onClick={handleGoogleSignIn}
-        disabled={isGoogleSubmitting}
-        className="mt-6 w-full rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-900 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-50"
-      >
-        {isGoogleSubmitting ? "Redirigiendo..." : "Continuar con Google"}
-      </button>
-
-      <p className="mt-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
-        ¿No tenés cuenta?{" "}
-        <Link href="/register" className="font-medium text-zinc-900 dark:text-zinc-50">
-          Registrate
-        </Link>
-      </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -137,8 +128,8 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-md px-6 py-10">
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">Cargando...</p>
+        <div className="px-6 py-10">
+          <p className="mx-auto mt-16 max-w-sm text-sm text-muted-foreground">Cargando...</p>
         </div>
       }
     >

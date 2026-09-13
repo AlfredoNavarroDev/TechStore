@@ -170,10 +170,10 @@ export default function DeliveryMap({
   }
 
   return (
-    <div className="mt-6">
+    <div>
       <label
         htmlFor="delivery-address-search"
-        className="block text-sm font-medium text-zinc-900 dark:text-zinc-50"
+        className="block text-sm font-medium text-foreground"
       >
         Dirección de entrega
       </label>
@@ -184,16 +184,16 @@ export default function DeliveryMap({
           value={query}
           onChange={(e) => handleQueryChange(e.target.value)}
           placeholder="Busca tu dirección..."
-          className="w-full rounded-md border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground"
         />
         {results.length > 0 && (
-          <ul className="absolute z-[1000] mt-1 w-full rounded-md border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+          <ul className="absolute z-[1000] mt-1 w-full rounded-md border border-border bg-popover shadow-lg">
             {results.map((result, idx) => (
               <li key={`${result.lat}-${result.lon}-${idx}`}>
                 <button
                   type="button"
                   onClick={() => selectResult(result)}
-                  className="block w-full px-3 py-2 text-left text-sm text-zinc-900 hover:bg-zinc-100 dark:text-zinc-50 dark:hover:bg-zinc-800"
+                  className="block w-full px-3 py-2 text-left text-sm text-foreground hover:bg-accent"
                 >
                   {result.display_name}
                 </button>
@@ -203,13 +203,13 @@ export default function DeliveryMap({
         )}
       </div>
       {isSearching && (
-        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Buscando...</p>
+        <p className="mt-1 text-xs text-muted-foreground">Buscando...</p>
       )}
       {searchError && (
-        <p className="mt-1 text-xs text-red-600 dark:text-red-500">{searchError}</p>
+        <p className="mt-1 text-xs text-destructive">{searchError}</p>
       )}
 
-      <div className="mt-4 h-80 w-full overflow-hidden rounded-md border border-zinc-300 dark:border-zinc-700">
+      <div className="mt-4 h-80 w-full overflow-hidden rounded-md border border-border bg-muted">
         <MapContainer center={position} zoom={14} style={{ height: "100%", width: "100%" }}>
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -219,7 +219,7 @@ export default function DeliveryMap({
           <DraggableMarker position={position} onDragEnd={handleDragEnd} />
         </MapContainer>
       </div>
-      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+      <p className="mt-2 text-xs text-muted-foreground">
         Arrastra el marcador para ajustar la ubicación exacta.
       </p>
     </div>

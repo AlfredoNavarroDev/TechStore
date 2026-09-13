@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 // T060 — el Order se crea de forma asíncrona vía webhook Stripe
 // (checkout.session.completed), que puede tardar segundos más que el
@@ -15,20 +18,22 @@ export default async function OrderConfirmationPage({
 
   return (
     <div className="mx-auto w-full max-w-2xl px-6 py-16 text-center">
-      <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
-        ¡Gracias por tu compra!
-      </h1>
-      <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
-        {sessionId
-          ? "Tu pago fue recibido y estamos confirmando tu pedido. Te avisaremos por correo en cuanto esté listo."
-          : "Tu pago fue recibido. Te avisaremos por correo en cuanto tu pedido esté confirmado."}
-      </p>
-      <Link
-        href="/"
-        className="mt-8 inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
-      >
-        Volver al catálogo
-      </Link>
+      <Card>
+        <CardContent className="flex flex-col items-center gap-4 py-10">
+          <Badge variant="default">Pago confirmado</Badge>
+          <h1 className="text-2xl font-semibold text-foreground">
+            ¡Gracias por tu compra!
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {sessionId
+              ? "Tu pago fue recibido y estamos confirmando tu pedido. Te avisaremos por correo en cuanto esté listo."
+              : "Tu pago fue recibido. Te avisaremos por correo en cuanto tu pedido esté confirmado."}
+          </p>
+          <Button asChild className="mt-4">
+            <Link href="/">Volver al catálogo</Link>
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   );
 }

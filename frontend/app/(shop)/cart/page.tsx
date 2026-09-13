@@ -10,6 +10,10 @@ import {
   type CartView,
 } from "@/lib/cart-client";
 import CouponInput from "./components/coupon-input";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { Card, CardContent } from "@/components/ui/card";
 
 // Carrito autenticado (Postgres). El invitado (Redis/header) queda fuera de este alcance
 // porque el checkout exige login de todas formas.
@@ -74,7 +78,7 @@ export default function CartPage() {
   if (sessionStatus === "loading" || isLoading) {
     return (
       <div className="mx-auto w-full max-w-3xl px-6 py-10">
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">Cargando carrito...</p>
+        <p className="text-sm text-muted-foreground">Cargando carrito...</p>
       </div>
     );
   }
@@ -82,16 +86,11 @@ export default function CartPage() {
   if (sessionStatus !== "authenticated") {
     return (
       <div className="mx-auto w-full max-w-3xl px-6 py-10">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Carrito</h1>
-        <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
-          Inicia sesión para ver tu carrito.
-        </p>
-        <Link
-          href="/api/auth/signin"
-          className="mt-4 inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
-        >
-          Iniciar sesión
-        </Link>
+        <h1 className="text-2xl font-semibold text-foreground">Carrito</h1>
+        <p className="mt-4 text-sm text-muted-foreground">Inicia sesión para ver tu carrito.</p>
+        <Button asChild className="mt-4">
+          <Link href="/api/auth/signin">Iniciar sesión</Link>
+        </Button>
       </div>
     );
   }
@@ -101,56 +100,48 @@ export default function CartPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Carrito</h1>
+      <h1 className="text-2xl font-semibold text-foreground">Carrito</h1>
 
-      {error && (
-        <p className="mt-4 text-sm text-red-600 dark:text-red-500">{error}</p>
-      )}
+      {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
 
       {isEmpty ? (
-        <p
-          data-testid="cart-empty"
-          className="mt-10 text-sm text-zinc-500 dark:text-zinc-400"
-        >
+        <p data-testid="cart-empty" className="mt-10 text-sm text-muted-foreground">
           Tu carrito está vacío.
         </p>
       ) : (
-        <ul className="mt-8 divide-y divide-zinc-200 dark:divide-zinc-800">
+        <ul className="mt-8 divide-y divide-border">
           {items.map((item) => (
             <li key={item.id} className="flex items-center gap-4 py-4">
               <div className="flex-1">
-                <p className="font-medium text-zinc-900 dark:text-zinc-50">
-                  {item.productName}
-                </p>
-                <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+                <p className="font-medium text-foreground">{item.productName}</p>
+                <p className="mt-1 font-mono text-sm text-muted-foreground">
                   S/ {(item.unitPriceCents / 100).toFixed(2)} c/u
                 </p>
               </div>
 
-              <input
+              <Input
                 type="number"
                 min={1}
                 max={item.effectiveStock}
                 value={item.quantity}
                 disabled={pendingItemId === item.id}
-                onChange={(e) =>
-                  handleQuantityChange(item.id, Number(e.target.value))
-                }
-                className="w-16 rounded-md border border-zinc-300 px-2 py-1 text-sm disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+                onChange={(e) => handleQuantityChange(item.id, Number(e.target.value))}
+                className="w-16"
               />
 
-              <p className="w-24 text-right text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+              <p className="w-24 text-right font-mono text-sm font-semibold text-foreground">
                 S/ {((item.unitPriceCents * item.quantity) / 100).toFixed(2)}
               </p>
 
-              <button
+              <Button
                 type="button"
+                variant="link"
+                className="text-destructive"
                 onClick={() => handleRemove(item.id)}
                 disabled={pendingItemId === item.id}
-                className="text-sm text-red-600 disabled:opacity-50 dark:text-red-500"
               >
                 Eliminar
-              </button>
+              </Button>
             </li>
           ))}
         </ul>
@@ -160,25 +151,25 @@ export default function CartPage() {
         <>
           <CouponInput cart={cart} accessToken={session.accessToken} onCartChange={setCart} />
 
-          <div className="mt-6 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-            {cart.discountCents > 0 && (
-              <div className="space-y-1 text-sm text-zinc-500 dark:text-zinc-400">
-                <p>Subtotal: S/ {(cart.subtotalCents / 100).toFixed(2)}</p>
-                <p>Descuento: - S/ {(cart.discountCents / 100).toFixed(2)}</p>
+          <Card className="mt-6">
+            <CardContent className="p-4">
+              {cart.discountCents > 0 && (
+                <div className="space-y-1 font-mono text-sm text-muted-foreground">
+                  <p>Subtotal: S/ {(cart.subtotalCents / 100).toFixed(2)}</p>
+                  <p>Descuento: - S/ {(cart.discountCents / 100).toFixed(2)}</p>
+                </div>
+              )}
+              <Separator className="my-3" />
+              <div className="flex items-center justify-between">
+                <p className="font-mono text-lg font-semibold text-foreground">
+                  Total: S/ {((cart.subtotalCents - cart.discountCents) / 100).toFixed(2)}
+                </p>
+                <Button asChild>
+                  <Link href="/checkout">Continuar al checkout</Link>
+                </Button>
               </div>
-            )}
-            <div className="mt-2 flex items-center justify-between">
-              <p className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-                Total: S/ {((cart.subtotalCents - cart.discountCents) / 100).toFixed(2)}
-              </p>
-              <Link
-                href="/checkout"
-                className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
-              >
-                Continuar al checkout
-              </Link>
-            </div>
-          </div>
+            </CardContent>
+          </Card>
         </>
       )}
     </div>

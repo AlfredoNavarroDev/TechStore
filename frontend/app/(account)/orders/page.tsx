@@ -1,9 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { getOrders, type OrderView, type OrderStatus, type FulfillmentType } from "@/lib/api-client";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 // T066 — historial de pedidos propio (US3). Mismo patrón de auth que
 // cart/page.tsx y checkout/page.tsx: useSession() del lado cliente, prompt
@@ -18,6 +21,20 @@ const STATUS_LABELS: Record<OrderStatus, string> = {
   READY_FOR_PICKUP: "Listo para retiro",
   PICKED_UP: "Retirado",
   CANCELLED: "Cancelado",
+};
+
+// Estados terminales exitosos -> "default" (sólido); estados en curso ->
+// "secondary" (neutro); cancelación -> "destructive". No hay más valores en
+// el enum OrderStatus (lib/api-client.ts) que estos ocho.
+const STATUS_BADGE_VARIANT: Record<OrderStatus, "default" | "secondary" | "destructive"> = {
+  PENDING_PAYMENT: "secondary",
+  PAID: "secondary",
+  PREPARING: "secondary",
+  OUT_FOR_DELIVERY: "secondary",
+  DELIVERED: "default",
+  READY_FOR_PICKUP: "secondary",
+  PICKED_UP: "default",
+  CANCELLED: "destructive",
 };
 
 const FULFILLMENT_LABELS: Record<FulfillmentType, string> = {
@@ -70,7 +87,7 @@ export default function OrdersPage() {
   if (sessionStatus === "loading" || isLoading) {
     return (
       <div className="mx-auto w-full max-w-3xl px-6 py-10">
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">Cargando pedidos...</p>
+        <p className="text-sm text-muted-foreground">Cargando pedidos...</p>
       </div>
     );
   }
@@ -78,16 +95,13 @@ export default function OrdersPage() {
   if (sessionStatus !== "authenticated") {
     return (
       <div className="mx-auto w-full max-w-3xl px-6 py-10">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Mis pedidos</h1>
-        <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
+        <h1 className="text-2xl font-semibold text-foreground">Mis pedidos</h1>
+        <p className="mt-4 text-sm text-muted-foreground">
           Inicia sesión para ver tu historial de pedidos.
         </p>
-        <Link
-          href="/api/auth/signin"
-          className="mt-4 inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
-        >
-          Iniciar sesión
-        </Link>
+        <Button asChild className="mt-4">
+          <Link href="/api/auth/signin">Iniciar sesión</Link>
+        </Button>
       </div>
     );
   }
@@ -97,99 +111,111 @@ export default function OrdersPage() {
 
   return (
     <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Mis pedidos</h1>
+      <h1 className="text-2xl font-semibold text-foreground">Mis pedidos</h1>
 
-      {error && <p className="mt-4 text-sm text-red-600 dark:text-red-500">{error}</p>}
+      {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
 
       {!error && isEmpty && (
         <div data-testid="orders-empty" className="mt-10">
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="text-sm text-muted-foreground">
             Todavía no tienes pedidos.
           </p>
-          <Link
-            href="/"
-            className="mt-4 inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
-          >
-            Ir al catálogo
-          </Link>
+          <Button asChild className="mt-4">
+            <Link href="/">Ir al catálogo</Link>
+          </Button>
         </div>
       )}
 
       {!isEmpty && (
-        <ul className="mt-8 divide-y divide-zinc-200 dark:divide-zinc-800">
-          {list.map((order) => {
-            const isExpanded = expandedId === order.id;
-            return (
-              <li key={order.id} className="py-4">
-                <button
-                  type="button"
-                  data-testid="order-row"
-                  onClick={() => setExpandedId(isExpanded ? null : order.id)}
-                  className="flex w-full items-center justify-between gap-4 text-left"
-                  aria-expanded={isExpanded}
-                >
-                  <div>
-                    <p className="font-medium text-zinc-900 dark:text-zinc-50">
-                      Pedido #{order.id.slice(0, 8)}
-                    </p>
-                    <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
-                      {formatDate(order.createdAt)} · {FULFILLMENT_LABELS[order.fulfillmentType] ?? order.fulfillmentType}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-4 text-right">
-                    <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                      {STATUS_LABELS[order.status] ?? order.status}
-                    </span>
-                    <p className="w-24 text-sm font-semibold text-zinc-900 dark:text-zinc-50">
-                      S/ {(order.totalCents / 100).toFixed(2)}
-                    </p>
-                  </div>
-                </button>
-
-                {isExpanded && (
-                  <div
-                    data-testid="order-detail"
-                    className="mt-4 rounded-md bg-zinc-50 p-4 text-sm dark:bg-zinc-900"
+        <Table className="mt-8">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Pedido</TableHead>
+              <TableHead>Estado</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {list.map((order) => {
+              const isExpanded = expandedId === order.id;
+              return (
+                <Fragment key={order.id}>
+                  <TableRow
+                    data-testid="order-row"
+                    onClick={() => setExpandedId(isExpanded ? null : order.id)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setExpandedId(isExpanded ? null : order.id);
+                      }
+                    }}
+                    className="cursor-pointer"
+                    aria-expanded={isExpanded}
+                    role="button"
+                    tabIndex={0}
                   >
-                    {order.fulfillmentType === "DELIVERY" && order.deliveryFormattedAddress && (
-                      <p className="text-zinc-600 dark:text-zinc-400">
-                        Entrega en: {order.deliveryFormattedAddress}
+                    <TableCell>
+                      <p className="font-medium text-foreground">
+                        Pedido #{order.id.slice(0, 8)}
                       </p>
-                    )}
-                    {order.fulfillmentType === "PICKUP" && order.pickupLocationName && (
-                      <p className="text-zinc-600 dark:text-zinc-400">
-                        Retiro en: {order.pickupLocationName}
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        {formatDate(order.createdAt)} · {FULFILLMENT_LABELS[order.fulfillmentType] ?? order.fulfillmentType}
                       </p>
-                    )}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={STATUS_BADGE_VARIANT[order.status]}>
+                        {STATUS_LABELS[order.status] ?? order.status}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right font-mono">
+                      S/ {(order.totalCents / 100).toFixed(2)}
+                    </TableCell>
+                  </TableRow>
 
-                    {order.items?.length > 0 && (
-                      <ul className="mt-3 divide-y divide-zinc-200 dark:divide-zinc-800">
-                        {order.items.map((item) => (
-                          <li
-                            key={item.id}
-                            className="flex items-center justify-between gap-4 py-2"
-                          >
-                            <span className="text-zinc-900 dark:text-zinc-50">
-                              {item.productName} × {item.quantity}
-                            </span>
-                            <span className="text-zinc-600 dark:text-zinc-400">
-                              S/ {((item.unitPriceCents * item.quantity) / 100).toFixed(2)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                  {isExpanded && (
+                    <TableRow>
+                      <TableCell colSpan={3} data-testid="order-detail" className="bg-muted text-sm">
+                        {order.fulfillmentType === "DELIVERY" && order.deliveryFormattedAddress && (
+                          <p className="text-muted-foreground">
+                            Entrega en: {order.deliveryFormattedAddress}
+                          </p>
+                        )}
+                        {order.fulfillmentType === "PICKUP" && order.pickupLocationName && (
+                          <p className="text-muted-foreground">
+                            Retiro en: {order.pickupLocationName}
+                          </p>
+                        )}
 
-                    <div className="mt-3 flex justify-between border-t border-zinc-200 pt-2 font-semibold text-zinc-900 dark:border-zinc-800 dark:text-zinc-50">
-                      <span>Total</span>
-                      <span>S/ {(order.totalCents / 100).toFixed(2)}</span>
-                    </div>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                        {order.items?.length > 0 && (
+                          <ul className="mt-3 divide-y divide-border">
+                            {order.items.map((item) => (
+                              <li
+                                key={item.id}
+                                className="flex items-center justify-between gap-4 py-2"
+                              >
+                                <span className="text-foreground">
+                                  {item.productName} × {item.quantity}
+                                </span>
+                                <span className="font-mono text-muted-foreground">
+                                  S/ {((item.unitPriceCents * item.quantity) / 100).toFixed(2)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+
+                        <div className="mt-3 flex justify-between border-t border-border pt-2 font-semibold text-foreground">
+                          <span>Total</span>
+                          <span className="font-mono">S/ {(order.totalCents / 100).toFixed(2)}</span>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
       )}
     </div>
   );

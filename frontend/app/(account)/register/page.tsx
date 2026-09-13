@@ -6,6 +6,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { register } from "@/lib/api-client";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 // T065 — registro: POST directo a /auth/register (no pasa por NextAuth, T064
 // solo cubre login). Email duplicado -> 409 con mensaje ya traducido por el
@@ -52,95 +57,72 @@ function RegisterForm() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-md px-6 py-10">
-      <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">
-        Crear cuenta
-      </h1>
+    <div className="px-6 py-10">
+      <Card className="mx-auto mt-16 max-w-sm">
+        <CardContent className="space-y-6">
+          <h1 className="text-2xl font-semibold text-foreground">Crear cuenta</h1>
 
-      <form onSubmit={handleSubmit} className="mt-8 space-y-4" noValidate>
-        <div>
-          <label
-            htmlFor="name"
-            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-          >
-            Nombre
-          </label>
-          <input
-            id="name"
-            name="name"
-            type="text"
-            autoComplete="name"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
-          />
-        </div>
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <div className="space-y-2">
+              <Label htmlFor="name">Nombre</Label>
+              <Input
+                id="name"
+                name="name"
+                type="text"
+                autoComplete="name"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
 
-        <div>
-          <label
-            htmlFor="email"
-            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-          >
-            Email
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
-          />
-        </div>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
 
-        <div>
-          <label
-            htmlFor="password"
-            className="block text-sm font-medium text-zinc-700 dark:text-zinc-300"
-          >
-            Contraseña
-          </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            minLength={8}
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 block w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
-          />
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-            Mínimo 8 caracteres.
+            <div className="space-y-2">
+              <Label htmlFor="password">Contraseña</Label>
+              <Input
+                id="password"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                minLength={8}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">Mínimo 8 caracteres.</p>
+            </div>
+
+            {error && (
+              <Alert variant="destructive">
+                <AlertDescription data-testid="register-error">{error}</AlertDescription>
+              </Alert>
+            )}
+
+            <Button type="submit" data-testid="register-submit" disabled={isSubmitting} className="w-full">
+              {isSubmitting ? "Creando cuenta..." : "Crear cuenta"}
+            </Button>
+          </form>
+
+          <p className="text-center text-sm text-muted-foreground">
+            ¿Ya tenés cuenta?{" "}
+            <Link href="/login" className="font-medium text-foreground">
+              Iniciá sesión
+            </Link>
           </p>
-        </div>
-
-        {error && (
-          <p data-testid="register-error" className="text-sm text-red-600 dark:text-red-500">
-            {error}
-          </p>
-        )}
-
-        <button
-          type="submit"
-          data-testid="register-submit"
-          disabled={isSubmitting}
-          className="w-full rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900"
-        >
-          {isSubmitting ? "Creando cuenta..." : "Crear cuenta"}
-        </button>
-      </form>
-
-      <p className="mt-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
-        ¿Ya tenés cuenta?{" "}
-        <Link href="/login" className="font-medium text-zinc-900 dark:text-zinc-50">
-          Iniciá sesión
-        </Link>
-      </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }
@@ -149,8 +131,8 @@ export default function RegisterPage() {
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-md px-6 py-10">
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">Cargando...</p>
+        <div className="px-6 py-10">
+          <p className="mx-auto mt-16 max-w-sm text-sm text-muted-foreground">Cargando...</p>
         </div>
       }
     >

@@ -8,6 +8,18 @@ import {
   type AuditLogEntry,
   type AuditOperation,
 } from "@/lib/api-client";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 // T076 — panel admin: vista de audit log (US4, FR-036). Mismo patrón de auth
 // client-side que (account)/orders/page.tsx (useSession + fetch en
@@ -18,6 +30,16 @@ const OPERATION_LABELS: Record<AuditOperation, string> = {
   CREATE: "Creación",
   UPDATE: "Actualización",
   DELETE: "Eliminación",
+};
+
+// Task 21 — misma convención que STATUS_BADGE_VARIANT en admin/orders/page.tsx:
+// creación -> "default" (sólido, evento positivo); actualización -> "secondary"
+// (neutro); eliminación -> "destructive". Cubre los tres valores del enum
+// AuditOperation (lib/api-client.ts), no hay más.
+const OPERATION_BADGE_VARIANT: Record<AuditOperation, "default" | "secondary" | "destructive"> = {
+  CREATE: "default",
+  UPDATE: "secondary",
+  DELETE: "destructive",
 };
 
 const PAGE_SIZE = 20; // fijo en backend/src/audit/audit.service.ts
@@ -90,38 +112,25 @@ export default function AuditLogPage() {
   }
 
   if (sessionStatus === "loading") {
-    return (
-      <div className="mx-auto w-full max-w-5xl px-6 py-10">
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">Cargando...</p>
-      </div>
-    );
+    return <p className="text-sm text-muted-foreground">Cargando...</p>;
   }
 
   if (sessionStatus !== "authenticated") {
     return (
-      <div className="mx-auto w-full max-w-5xl px-6 py-10">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Audit log</h1>
-        <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
-          Inicia sesión para ver el audit log.
-        </p>
-        <Link
-          href="/api/auth/signin"
-          className="mt-4 inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
-        >
-          Iniciar sesión
-        </Link>
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">Inicia sesión para ver el audit log.</p>
+        <Button asChild>
+          <Link href="/api/auth/signin">Iniciar sesión</Link>
+        </Button>
       </div>
     );
   }
 
   if (!isAdmin) {
     return (
-      <div className="mx-auto w-full max-w-5xl px-6 py-10">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Audit log</h1>
-        <p className="mt-4 text-sm text-red-600 dark:text-red-500">
-          Acceso denegado: esta vista es solo para administradores.
-        </p>
-      </div>
+      <p className="text-sm text-destructive">
+        Acceso denegado: esta vista es solo para administradores.
+      </p>
     );
   }
 
@@ -130,157 +139,141 @@ export default function AuditLogPage() {
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-6 py-10">
-      <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Audit log</h1>
-
-      <form
-        onSubmit={handleFilterSubmit}
-        className="mt-6 flex flex-wrap items-end gap-4"
-      >
-        <div>
-          <label
-            htmlFor="entityType"
-            className="block text-xs font-medium text-zinc-500 dark:text-zinc-400"
-          >
+    <div className="space-y-6">
+      <form onSubmit={handleFilterSubmit} className="flex flex-wrap items-end gap-4">
+        <div className="grid gap-1.5">
+          <Label htmlFor="entityType" className="text-xs text-muted-foreground">
             Tipo de entidad
-          </label>
-          <input
+          </Label>
+          <Input
             id="entityType"
             type="text"
             placeholder="Product, Order..."
             value={entityType}
             onChange={(e) => setEntityType(e.target.value)}
-            className="mt-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+            className="w-48"
           />
         </div>
-        <div>
-          <label
-            htmlFor="entityId"
-            className="block text-xs font-medium text-zinc-500 dark:text-zinc-400"
-          >
+        <div className="grid gap-1.5">
+          <Label htmlFor="entityId" className="text-xs text-muted-foreground">
             ID de entidad
-          </label>
-          <input
+          </Label>
+          <Input
             id="entityId"
             type="text"
             placeholder="UUID"
             value={entityId}
             onChange={(e) => setEntityId(e.target.value)}
-            className="mt-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+            className="w-48"
           />
         </div>
-        <div>
-          <label
-            htmlFor="actorUserId"
-            className="block text-xs font-medium text-zinc-500 dark:text-zinc-400"
-          >
+        <div className="grid gap-1.5">
+          <Label htmlFor="actorUserId" className="text-xs text-muted-foreground">
             Actor (usuario)
-          </label>
-          <input
+          </Label>
+          <Input
             id="actorUserId"
             type="text"
             placeholder="UUID"
             value={actorUserId}
             onChange={(e) => setActorUserId(e.target.value)}
-            className="mt-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+            className="w-48"
           />
         </div>
-        <button
-          type="submit"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
-        >
+        <Button type="submit" variant="outline">
           Filtrar
-        </button>
+        </Button>
       </form>
 
-      {isLoading && (
-        <p className="mt-8 text-sm text-zinc-500 dark:text-zinc-400">Cargando registros...</p>
-      )}
+      {isLoading && <p className="text-sm text-muted-foreground">Cargando registros...</p>}
 
-      {error && <p className="mt-8 text-sm text-red-600 dark:text-red-500">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
 
       {isEmpty && (
-        <div data-testid="audit-log-empty" className="mt-10">
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
-            No se encontraron registros de auditoría para estos filtros.
-          </p>
+        <div
+          data-testid="audit-log-empty"
+          className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
+        >
+          No se encontraron registros de auditoría para estos filtros.
         </div>
       )}
 
       {!isLoading && !error && !isEmpty && (
         <>
-          <div className="mt-8 overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead>
-                <tr className="border-b border-zinc-200 text-xs font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-                  <th className="py-2 pr-4">Entidad</th>
-                  <th className="py-2 pr-4">Acción</th>
-                  <th className="py-2 pr-4">Actor</th>
-                  <th className="py-2 pr-4">Cuándo</th>
-                  <th className="py-2 pr-4">Cambios</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+          <div className="rounded-lg border border-border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Entidad</TableHead>
+                  <TableHead>Acción</TableHead>
+                  <TableHead>Actor</TableHead>
+                  <TableHead>Cuándo</TableHead>
+                  <TableHead>Cambios</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {list.map((entry) => (
-                  <tr key={entry.id} data-testid="audit-log-row">
-                    <td className="py-3 pr-4 align-top text-zinc-900 dark:text-zinc-50">
-                      <div>{entry.entityType}</div>
-                      <div className="font-mono text-xs text-zinc-500 dark:text-zinc-400">
+                  <TableRow key={entry.id} data-testid="audit-log-row">
+                    <TableCell className="align-top">
+                      <div className="text-foreground">{entry.entityType}</div>
+                      <div className="font-mono text-xs text-muted-foreground">
                         {entry.entityId.slice(0, 8)}
                       </div>
-                    </td>
-                    <td className="py-3 pr-4 align-top">
-                      <span className="rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                    </TableCell>
+                    <TableCell className="align-top">
+                      <Badge variant={OPERATION_BADGE_VARIANT[entry.operation]}>
                         {OPERATION_LABELS[entry.operation] ?? entry.operation}
-                      </span>
-                    </td>
-                    <td className="py-3 pr-4 align-top font-mono text-xs text-zinc-600 dark:text-zinc-400">
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="align-top font-mono text-xs text-muted-foreground">
                       {entry.actorUserId.slice(0, 8)}
-                    </td>
-                    <td className="py-3 pr-4 align-top text-zinc-600 dark:text-zinc-400">
+                    </TableCell>
+                    <TableCell className="align-top font-mono text-xs text-muted-foreground">
                       {formatDateTime(entry.createdAt)}
-                    </td>
-                    <td className="py-3 pr-4 align-top">
+                    </TableCell>
+                    <TableCell className="align-top">
                       {entry.metadata ? (
                         <details>
-                          <summary className="cursor-pointer text-xs text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-50">
+                          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
                             Ver diff
                           </summary>
-                          <pre className="mt-2 max-w-md overflow-x-auto rounded-md bg-zinc-50 p-2 text-xs text-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+                          <pre className="mt-2 max-w-md overflow-x-auto rounded-md bg-muted p-2 text-xs text-muted-foreground">
                             {JSON.stringify(entry.metadata, null, 2)}
                           </pre>
                         </details>
                       ) : (
-                        <span className="text-xs text-zinc-400 dark:text-zinc-600">—</span>
+                        <span className="text-xs text-muted-foreground">—</span>
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
 
-          <div className="mt-6 flex items-center justify-between text-sm">
-            <p className="text-zinc-500 dark:text-zinc-400">
+          <div className="flex items-center justify-between text-sm">
+            <p className="text-muted-foreground">
               Página {page} de {totalPages} · {total} registro{total === 1 ? "" : "s"}
             </p>
             <div className="flex gap-2">
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="rounded-md border border-zinc-300 px-3 py-1.5 text-zinc-700 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300"
               >
                 Anterior
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="rounded-md border border-zinc-300 px-3 py-1.5 text-zinc-700 disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300"
               >
                 Siguiente
-              </button>
+              </Button>
             </div>
           </div>
         </>

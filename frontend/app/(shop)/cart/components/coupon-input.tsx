@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { applyCoupon, removeCoupon, type CartView } from "@/lib/cart-client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 // T091 — campo de código de cupón en el carrito (US6). Aplicar/quitar persiste
 // server-side (Cart.couponCode), por lo que checkout solo necesita leer el
@@ -48,39 +50,37 @@ export default function CouponInput({ cart, accessToken, onCartChange }: CouponI
 
   if (cart.couponCode) {
     return (
-      <div className="mt-6 flex items-center justify-between rounded-md border border-zinc-200 px-4 py-3 dark:border-zinc-800">
+      <div className="mt-6 flex items-center justify-between rounded-md border border-input px-4 py-3">
         <div>
-          <p className="text-sm font-medium text-zinc-900 dark:text-zinc-50">
+          <p className="text-sm font-medium text-foreground">
             Cupón aplicado: {cart.couponCode}
           </p>
-          <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="mt-1 text-sm text-muted-foreground font-mono">
             Descuento: S/ {(cart.discountCents / 100).toFixed(2)}
           </p>
         </div>
-        <button
+        <Button
           type="button"
+          variant="link"
           data-testid="coupon-remove"
           onClick={handleRemove}
           disabled={isSubmitting}
-          className="text-sm text-red-600 disabled:opacity-50 dark:text-red-500"
+          className="text-destructive"
         >
           Quitar cupón
-        </button>
-        {error && <p className="mt-1 text-sm text-red-600 dark:text-red-500">{error}</p>}
+        </Button>
+        {error && <p className="mt-1 text-sm text-destructive">{error}</p>}
       </div>
     );
   }
 
   return (
     <div className="mt-6">
-      <label
-        htmlFor="coupon-code"
-        className="block text-sm font-medium text-zinc-900 dark:text-zinc-50"
-      >
+      <label htmlFor="coupon-code" className="block text-sm font-medium text-foreground">
         Código de cupón
       </label>
       <div className="mt-2 flex gap-2">
-        <input
+        <Input
           id="coupon-code"
           type="text"
           data-testid="coupon-code-input"
@@ -88,19 +88,18 @@ export default function CouponInput({ cart, accessToken, onCartChange }: CouponI
           onChange={(e) => setCode(e.target.value)}
           disabled={isSubmitting}
           placeholder="Ingresa tu código"
-          className="flex-1 rounded-md border border-zinc-300 px-3 py-2 text-sm disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
+          className="flex-1"
         />
-        <button
+        <Button
           type="button"
           data-testid="coupon-apply"
           onClick={handleApply}
           disabled={isSubmitting || !code.trim()}
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900"
         >
           Aplicar
-        </button>
+        </Button>
       </div>
-      {error && <p className="mt-2 text-sm text-red-600 dark:text-red-500">{error}</p>}
+      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
     </div>
   );
 }

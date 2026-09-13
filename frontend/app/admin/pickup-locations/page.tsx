@@ -1,21 +1,58 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
+import { Plus } from "lucide-react";
 import {
   getPickupLocations,
   createPickupLocation,
   updatePickupLocation,
   type PickupLocation,
 } from "@/lib/api-client";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
-// T075 — panel admin: gestión de sucursales/pickup locations (US4).
-// Mismo patrón de auth client-side que admin/audit-log/page.tsx. Shape
+// T075 — panel admin: gestión de sucursales/pickup locations (US4). Mismo
+// patrón de auth client-side y de CRUD/Sheet/AlertDialog con foco
+// controlado por estado que admin/coupons/page.tsx y
+// admin/promotions/page.tsx (Tasks 18/19, referencia principal). Shape
 // { id, name, address, active } confirmado contra
 // backend/src/pickup-locations/pickup-locations.controller.ts +
-// entities/pickup-location.entity.ts. No hay DELETE (comentario T070 en el
-// controller): desactivar/reactivar es PATCH { active }.
+// frontend/lib/api-client.ts (T075). No hay DELETE (comentario T070 en el
+// controller: solo @Get/@Post/@Patch, sin @Delete; tampoco existe una
+// deletePickupLocation en api-client.ts) — desactivar/reactivar es PATCH
+// { active }, igual que Coupon y Promotion. Por eso "Desactivar" (acción
+// con efecto real, reversible) pasa por AlertDialog de confirmación y
+// "Activar" es una acción neutra que se dispara directo, sin diálogo.
 export default function AdminPickupLocationsPage() {
   const { data: session, status: sessionStatus } = useSession();
   const isAdmin = sessionStatus === "authenticated" && session?.role === "ADMIN";
@@ -30,6 +67,29 @@ export default function AdminPickupLocationsPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
+  const [isFormOpen, setIsFormOpen] = useState(false);
+
+  // Desactivar desde la fila de la tabla: el AlertDialog vive a nivel de
+  // página y se controla con este estado (no hay DropdownMenu en esta
+  // página — las acciones de fila son botones inline simples — así que no
+  // aplica el gotcha de anidar el trigger dentro de un menú; igual se deja
+  // sin Trigger propio para poder mantener el diálogo abierto mientras la
+  // mutación está en curso y mostrar el error inline sin cerrarlo).
+  const [deactivateTarget, setDeactivateTarget] = useState<PickupLocation | null>(null);
+  const [deactivateError, setDeactivateError] = useState<string | null>(null);
+  const [isDeactivating, setIsDeactivating] = useState(false);
+
+  // El Sheet de edición y el AlertDialog de desactivación no tienen Trigger
+  // propio (se abren por estado desde un botón de fila), así que Radix no
+  // tiene a dónde devolver el foco al cerrarse y éste caería en <body>.
+  // Guardamos el botón "Editar" de cada fila y restauramos el foco a mano en
+  // onCloseAutoFocus.
+  const editButtonRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const returnFocusRef = useRef<HTMLButtonElement | null>(null);
+  // Ancla de foco estable: tras guardar/desactivar+recargar, isLoading
+  // desmonta la tabla brevemente, así que redirigimos el foco a este botón,
+  // que siempre está montado.
+  const newLocationButtonRef = useRef<HTMLButtonElement | null>(null);
 
   function loadLocations() {
     setIsLoading(true);
@@ -55,11 +115,26 @@ export default function AdminPickupLocationsPage() {
     setFormError(null);
   }
 
+  function openCreate() {
+    resetForm();
+    // Este Sheet tiene su propio SheetTrigger, así que Radix ya sabe devolver
+    // el foco a este botón al cerrarse; limpiamos el ref para no pisar ese
+    // comportamiento con el foco de una edición anterior (sin trigger propio).
+    returnFocusRef.current = null;
+    setIsFormOpen(true);
+  }
+
   function startEdit(location: PickupLocation) {
     setEditingId(location.id);
     setName(location.name);
     setAddress(location.address);
     setFormError(null);
+    setIsFormOpen(true);
+  }
+
+  function closeForm() {
+    setIsFormOpen(false);
+    resetForm();
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -73,7 +148,16 @@ export default function AdminPickupLocationsPage() {
       } else {
         await createPickupLocation(session.accessToken, { name, address });
       }
-      resetForm();
+      // Se reasigna antes de cerrar el diálogo (onCloseAutoFocus lee este
+      // ref): loadLocations() desmonta la tabla (isLoading=true) antes de
+      // que termine la animación de cierre del Sheet, dejando el ref
+      // apuntando a un botón "Editar" ya desmontado si esto fue una
+      // edición. A diferencia del solo-create, aquí SÍ redirigimos siempre
+      // al ancla estable (no lo dejamos en null) porque también cubre el
+      // flujo de edición, donde no hay SheetTrigger propio detrás del botón
+      // "Editar" de la fila.
+      returnFocusRef.current = newLocationButtonRef.current;
+      closeForm();
       loadLocations();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "No se pudo guardar la sucursal.");
@@ -82,55 +166,62 @@ export default function AdminPickupLocationsPage() {
     }
   }
 
-  async function handleToggleActive(location: PickupLocation) {
+  async function handleActivate(location: PickupLocation) {
     if (!isAdmin || sessionStatus !== "authenticated") return;
     setError(null);
     setTogglingId(location.id);
     try {
-      await updatePickupLocation(session.accessToken, location.id, {
-        active: !location.active,
-      });
+      await updatePickupLocation(session.accessToken, location.id, { active: true });
       loadLocations();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo actualizar la sucursal.");
+      setError(err instanceof Error ? err.message : "No se pudo activar la sucursal.");
     } finally {
       setTogglingId(null);
     }
   }
 
+  async function handleConfirmDeactivate() {
+    if (!isAdmin || sessionStatus !== "authenticated" || !deactivateTarget) return;
+    setDeactivateError(null);
+    setIsDeactivating(true);
+    try {
+      await updatePickupLocation(session.accessToken, deactivateTarget.id, { active: false });
+      // Se reasigna antes de cerrar el diálogo (onCloseAutoFocus lee este
+      // ref): el botón "Desactivar" de la fila cambiará a "Activar" tras
+      // loadLocations() (y la tabla se desmonta brevemente por
+      // isLoading=true).
+      returnFocusRef.current = newLocationButtonRef.current;
+      setDeactivateTarget(null);
+      loadLocations();
+    } catch (err) {
+      setDeactivateError(
+        err instanceof Error ? err.message : "No se pudo desactivar la sucursal.",
+      );
+    } finally {
+      setIsDeactivating(false);
+    }
+  }
+
   if (sessionStatus === "loading") {
-    return (
-      <div className="mx-auto w-full max-w-3xl px-6 py-10">
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">Cargando...</p>
-      </div>
-    );
+    return <p className="text-sm text-muted-foreground">Cargando...</p>;
   }
 
   if (sessionStatus !== "authenticated") {
     return (
-      <div className="mx-auto w-full max-w-3xl px-6 py-10">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Sucursales</h1>
-        <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">
-          Inicia sesión para administrar sucursales.
-        </p>
-        <Link
-          href="/api/auth/signin"
-          className="mt-4 inline-block rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white dark:bg-zinc-50 dark:text-zinc-900"
-        >
-          Iniciar sesión
-        </Link>
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">Inicia sesión para administrar sucursales.</p>
+        <Button asChild>
+          <Link href="/api/auth/signin">Iniciar sesión</Link>
+        </Button>
       </div>
     );
   }
 
   if (!isAdmin) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-6 py-10">
-        <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Sucursales</h1>
-        <p className="mt-4 text-sm text-red-600 dark:text-red-500">
-          Acceso denegado: esta vista es solo para administradores.
-        </p>
-      </div>
+      <p className="text-sm text-destructive">
+        Acceso denegado: esta vista es solo para administradores.
+      </p>
     );
   }
 
@@ -138,134 +229,208 @@ export default function AdminPickupLocationsPage() {
   const isEmpty = !isLoading && !error && list.length === 0;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h1 className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">Sucursales</h1>
-
-      <form
-        onSubmit={handleSubmit}
-        className="mt-6 flex flex-wrap items-end gap-4 rounded-md border border-zinc-200 p-4 dark:border-zinc-800"
-      >
-        <div>
-          <label
-            htmlFor="name"
-            className="block text-xs font-medium text-zinc-500 dark:text-zinc-400"
-          >
-            Nombre
-          </label>
-          <input
-            id="name"
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="mt-1 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
-          />
-        </div>
-        <div>
-          <label
-            htmlFor="address"
-            className="block text-xs font-medium text-zinc-500 dark:text-zinc-400"
-          >
-            Dirección
-          </label>
-          <input
-            id="address"
-            type="text"
-            required
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            className="mt-1 w-64 rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={isSaving}
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-zinc-50 dark:text-zinc-900"
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-end gap-4">
+        <Sheet
+          open={isFormOpen}
+          onOpenChange={(open) => {
+            if (open) setIsFormOpen(true);
+            else closeForm();
+          }}
         >
-          {editingId ? "Guardar cambios" : "Crear sucursal"}
-        </button>
-        {editingId && (
-          <button
-            type="button"
-            onClick={resetForm}
-            className="rounded-md border border-zinc-300 px-4 py-2 text-sm text-zinc-700 dark:border-zinc-700 dark:text-zinc-300"
+          <SheetTrigger asChild>
+            <Button type="button" ref={newLocationButtonRef} onClick={openCreate}>
+              <Plus className="h-4 w-4" />
+              Nueva ubicación de retiro
+            </Button>
+          </SheetTrigger>
+          <SheetContent
+            side="right"
+            className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
+            onCloseAutoFocus={(event) => {
+              if (returnFocusRef.current) {
+                event.preventDefault();
+                returnFocusRef.current.focus();
+              }
+            }}
           >
-            Cancelar
-          </button>
-        )}
-        {formError && (
-          <p className="w-full text-sm text-red-600 dark:text-red-500">{formError}</p>
-        )}
-      </form>
+            <SheetHeader>
+              <SheetTitle>{editingId ? "Editar sucursal" : "Nueva sucursal"}</SheetTitle>
+              <SheetDescription>
+                {editingId
+                  ? "Actualiza los datos de la sucursal."
+                  : "Crea una nueva sucursal para retiro en tienda."}
+              </SheetDescription>
+            </SheetHeader>
+            <form
+              onSubmit={handleSubmit}
+              className="flex flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4"
+            >
+              <div className="grid gap-1.5">
+                <Label htmlFor="name">Nombre</Label>
+                <Input
+                  id="name"
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="address">Dirección</Label>
+                <Input
+                  id="address"
+                  type="text"
+                  required
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" disabled={isSaving}>
+                  {editingId ? "Guardar cambios" : "Crear sucursal"}
+                </Button>
+                <Button type="button" variant="outline" onClick={closeForm}>
+                  Cancelar
+                </Button>
+              </div>
+              {formError && <p className="text-sm text-destructive">{formError}</p>}
+            </form>
+          </SheetContent>
+        </Sheet>
+      </div>
 
-      {isLoading && (
-        <p className="mt-8 text-sm text-zinc-500 dark:text-zinc-400">Cargando sucursales...</p>
-      )}
+      {isLoading && <p className="text-sm text-muted-foreground">Cargando sucursales...</p>}
 
-      {error && <p className="mt-8 text-sm text-red-600 dark:text-red-500">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
 
       {isEmpty && (
-        <p data-testid="pickup-locations-empty" className="mt-10 text-sm text-zinc-500 dark:text-zinc-400">
+        <div
+          data-testid="pickup-locations-empty"
+          className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
+        >
           No hay sucursales registradas.
-        </p>
+        </div>
       )}
 
       {!isLoading && !error && !isEmpty && (
-        <div className="mt-8 overflow-x-auto">
-          <table className="w-full min-w-[560px] text-left text-sm">
-            <thead>
-              <tr className="border-b border-zinc-200 text-xs font-medium text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
-                <th className="py-2 pr-4">Nombre</th>
-                <th className="py-2 pr-4">Dirección</th>
-                <th className="py-2 pr-4">Estado</th>
-                <th className="py-2 pr-4">Acciones</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
+        <div className="rounded-lg border border-border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nombre</TableHead>
+                <TableHead>Dirección</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {list.map((location) => (
-                <tr key={location.id} data-testid="pickup-location-row">
-                  <td className="py-3 pr-4 align-top text-zinc-900 dark:text-zinc-50">
-                    {location.name}
-                  </td>
-                  <td className="py-3 pr-4 align-top text-zinc-600 dark:text-zinc-400">
-                    {location.address}
-                  </td>
-                  <td className="py-3 pr-4 align-top">
-                    <span
+                <TableRow key={location.id} data-testid="pickup-location-row">
+                  <TableCell className="text-foreground">{location.name}</TableCell>
+                  <TableCell className="text-muted-foreground">{location.address}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={location.active ? "secondary" : "outline"}
                       className={
                         location.active
-                          ? "rounded-full bg-green-100 px-3 py-1 text-xs font-medium text-green-700 dark:bg-green-900/40 dark:text-green-400"
-                          : "rounded-full bg-zinc-100 px-3 py-1 text-xs font-medium text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
+                          ? "bg-success/10 text-success dark:bg-success/20"
+                          : "text-muted-foreground"
                       }
                     >
                       {location.active ? "Activa" : "Inactiva"}
-                    </span>
-                  </td>
-                  <td className="py-3 pr-4 align-top">
-                    <div className="flex gap-3">
-                      <button
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-2">
+                      <Button
                         type="button"
-                        onClick={() => startEdit(location)}
-                        className="text-xs font-medium text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-50"
+                        variant="ghost"
+                        size="sm"
+                        ref={(node) => {
+                          if (node) editButtonRefs.current.set(location.id, node);
+                          else editButtonRefs.current.delete(location.id);
+                        }}
+                        onClick={() => {
+                          returnFocusRef.current =
+                            editButtonRefs.current.get(location.id) ?? null;
+                          startEdit(location);
+                        }}
                       >
                         Editar
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleActive(location)}
-                        disabled={togglingId === location.id}
-                        className="text-xs font-medium text-zinc-600 hover:text-zinc-900 disabled:opacity-50 dark:text-zinc-400 dark:hover:text-zinc-50"
-                      >
-                        {location.active ? "Desactivar" : "Activar"}
-                      </button>
+                      </Button>
+                      {location.active ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            returnFocusRef.current =
+                              editButtonRefs.current.get(location.id) ?? null;
+                            setDeactivateError(null);
+                            setDeactivateTarget(location);
+                          }}
+                        >
+                          Desactivar
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={togglingId === location.id}
+                          onClick={() => void handleActivate(location)}
+                        >
+                          Activar
+                        </Button>
+                      )}
                     </div>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
+
+      <AlertDialog
+        open={deactivateTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeactivateTarget(null);
+            setDeactivateError(null);
+          }
+        }}
+      >
+        <AlertDialogContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            returnFocusRef.current?.focus();
+          }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Desactivar “{deactivateTarget?.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              La sucursal dejará de estar disponible como opción de retiro en el checkout. Podrás
+              reactivarla más adelante.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {deactivateError && <p className="text-sm text-destructive">{deactivateError}</p>}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeactivating}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={isDeactivating}
+              onClick={(event) => {
+                event.preventDefault();
+                void handleConfirmDeactivate();
+              }}
+            >
+              {isDeactivating ? "Desactivando..." : "Desactivar sucursal"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
