@@ -48,6 +48,8 @@
   --radius-4xl: calc(var(--radius) * 2.6);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
 }
 
 :root {
@@ -71,6 +73,11 @@
    * (WCAG AA). El valor anterior era green-500 (~2.3:1), no emerald-600. */
   --success: oklch(0.508 0.118 165.612); /* emerald-700 */
   --success-foreground: oklch(0.985 0 0); /* ~5.3:1 sobre emerald-700 */
+  /* Mismo criterio que --success: se usa sobre todo como text-warning, así
+   * que en modo claro necesita un tono oscuro. amber-700 da ~4.6:1 sobre
+   * blanco (WCAG AA). */
+  --warning: oklch(0.555 0.163 48.998); /* amber-700 */
+  --warning-foreground: oklch(0.985 0 0);
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
   --ring: oklch(0.546 0.215 262.9); /* blue-600 */
@@ -112,6 +119,8 @@
    * con el matiz emerald real (162) en vez del de green-500 (149). */
   --success: oklch(0.696 0.17 162.48); /* emerald-500 */
   --success-foreground: oklch(0.141 0.005 285.823); /* ~7.9:1 sobre emerald-500 */
+  --warning: oklch(0.769 0.188 70.08); /* amber-500 */
+  --warning-foreground: oklch(0.141 0.005 285.823);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.623 0.188 259.8); /* blue-500 */
