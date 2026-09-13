@@ -2,6 +2,7 @@ import { getCategories, getProducts } from "@/lib/api-client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ProductCard } from "@/components/product-card";
+import { CategoryIconStrip } from "@/components/category-icon-strip";
 
 // T036 — catálogo público: filtro por categoría + búsqueda por texto (FR-002/003).
 // Server Component: searchParams es una Promise en Next.js 16 (App Router).
@@ -20,6 +21,10 @@ export default async function CatalogPage({
   return (
     <div className="mx-auto w-full max-w-7xl px-6 py-10">
       <h1 className="text-2xl font-semibold text-foreground">Catálogo</h1>
+
+      <div className="mt-6">
+        <CategoryIconStrip categories={categories} />
+      </div>
 
       <form className="mt-6 flex flex-wrap gap-3">
         <Input
