@@ -249,8 +249,11 @@ describe('Checkout (e2e)', () => {
     const laptopProductId = laptopRows[0].product_id;
     const mouseProductId = mouseRows[0].product_id;
 
-    await redis.del(`related:${laptopProductId}`);
-    await redis.del(`related:${mouseProductId}`);
+    const relatedBefore =
+      (await redis.client.zScore(
+        `related:${laptopProductId}`,
+        mouseProductId,
+      )) ?? 0;
     const popularBefore =
       (await redis.client.zScore('popular:global', laptopProductId)) ?? 0;
 
@@ -271,12 +274,9 @@ describe('Checkout (e2e)', () => {
       `related:${laptopProductId}`,
       mouseProductId,
     );
-    expect(relatedScore).toBe(1);
+    expect((relatedScore ?? 0) - relatedBefore).toBe(1);
     const popularAfter = await redis.client.zScore('popular:global', laptopProductId);
     expect(popularAfter).toBe(popularBefore + 1);
-
-    await redis.del(`related:${laptopProductId}`);
-    await redis.del(`related:${mouseProductId}`);
 
     // Este confirmCheckoutSession real decrementó stock_quantity vía
     // trg_order_item_settle_inventory (ver comentario en el beforeEach) — se
