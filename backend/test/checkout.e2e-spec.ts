@@ -7,9 +7,12 @@ import {
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
+import Stripe from 'stripe';
 import { AppModule } from './../src/app.module';
 import { GlobalExceptionFilter } from '../src/common/filters/global-exception.filter';
 import { StripeService } from '../src/payments/stripe.service';
+import { PaymentsService } from '../src/payments/payments.service';
+import { RedisService } from '../src/cache/redis.service';
 
 interface TokenPairBody {
   accessToken: string;
@@ -72,6 +75,8 @@ jest.setTimeout(30_000);
 describe('Checkout (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
+  let paymentsService: PaymentsService;
+  let redis: RedisService;
 
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
@@ -91,6 +96,8 @@ describe('Checkout (e2e)', () => {
     app.useGlobalFilters(new GlobalExceptionFilter());
     await app.init();
     dataSource = app.get(DataSource);
+    paymentsService = moduleFixture.get(PaymentsService);
+    redis = moduleFixture.get(RedisService);
   });
 
   afterAll(async () => {
@@ -104,10 +111,26 @@ describe('Checkout (e2e)', () => {
   // como reservado para el siguiente test (T041), o para una re-corrida de
   // esta misma suite dentro de la ventana de 15 min, y contamina la
   // disponibilidad efectiva. Se limpia antes de cada test para aislar casos.
+  // T2 (recomendaciones) — confirmCheckoutSession llamado directamente crea un
+  // Order/OrderItem real y dispara trg_order_item_settle_inventory, que
+  // decrementa product_variant.stock_quantity de forma permanente (no hay
+  // trigger de reversión al borrar el Order, y global-teardown.ts solo borra
+  // filas, no restaura stock). Sin este reset, una corrida de ese test deja el
+  // fixture compartido (stock sembrado por CatalogSeed1787199286289: 5 y 50)
+  // por debajo de lo que T039/T041 asumen. Se reestablece acá para que la
+  // suite sea idempotente sin importar cuántas veces se corra.
   beforeEach(async () => {
     await dataSource.query(
       'DELETE FROM stock_hold WHERE product_variant_id = $1',
       [LOW_STOCK_VARIANT_ID],
+    );
+    await dataSource.query(
+      'UPDATE product_variant SET stock_quantity = 5 WHERE id = $1',
+      [LOW_STOCK_VARIANT_ID],
+    );
+    await dataSource.query(
+      'UPDATE product_variant SET stock_quantity = 50 WHERE id = $1',
+      [AMPLE_STOCK_VARIANT_ID],
     );
   });
 
@@ -196,6 +219,76 @@ describe('Checkout (e2e)', () => {
     expect((successes[0].body as CheckoutResultBody).checkoutUrl).toBeDefined();
     expect((failures[0].body as BusinessErrorBody).code).toBe(
       'INSUFFICIENT_STOCK',
+    );
+  }, 20_000);
+
+  it('tras confirmar el pago, related:{id} suma el par de productos comprados y popular:global crece (hook de recomendaciones)', async () => {
+    const email = uniqueEmail();
+    const registerRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({ email, password: 'Str0ngPass!', name: 'Test User' })
+      .expect(201);
+    const accessToken = (registerRes.body as TokenPairBody).accessToken;
+    const userRows = await dataSource.query<{ id: string }[]>(
+      'SELECT id FROM "user" WHERE email = $1',
+      [email],
+    );
+    const userId = userRows[0].id;
+
+    const cart = await addItem(accessToken, LOW_STOCK_VARIANT_ID, 1);
+    await addItem(accessToken, AMPLE_STOCK_VARIANT_ID, 1);
+
+    const laptopRows = await dataSource.query<{ product_id: string }[]>(
+      'SELECT product_id FROM product_variant WHERE id = $1',
+      [LOW_STOCK_VARIANT_ID],
+    );
+    const mouseRows = await dataSource.query<{ product_id: string }[]>(
+      'SELECT product_id FROM product_variant WHERE id = $1',
+      [AMPLE_STOCK_VARIANT_ID],
+    );
+    const laptopProductId = laptopRows[0].product_id;
+    const mouseProductId = mouseRows[0].product_id;
+
+    await redis.del(`related:${laptopProductId}`);
+    await redis.del(`related:${mouseProductId}`);
+    const popularBefore =
+      (await redis.client.zScore('popular:global', laptopProductId)) ?? 0;
+
+    const fakeSession = {
+      id: `e2e-confirm-${Date.now()}`,
+      payment_status: 'paid',
+      amount_total: 100,
+      metadata: {
+        cartId: cart.id,
+        userId,
+        fulfillmentType: 'DELIVERY',
+        deliveryFormattedAddress: 'Av. Siempre Viva 742, Lima',
+      },
+    } as unknown as Stripe.Checkout.Session;
+    await paymentsService.confirmCheckoutSession(fakeSession);
+
+    const relatedScore = await redis.client.zScore(
+      `related:${laptopProductId}`,
+      mouseProductId,
+    );
+    expect(relatedScore).toBe(1);
+    const popularAfter = await redis.client.zScore('popular:global', laptopProductId);
+    expect(popularAfter).toBe(popularBefore + 1);
+
+    await redis.del(`related:${laptopProductId}`);
+    await redis.del(`related:${mouseProductId}`);
+
+    // Este confirmCheckoutSession real decrementó stock_quantity vía
+    // trg_order_item_settle_inventory (ver comentario en el beforeEach) — se
+    // repone acá además del reset del próximo beforeEach, para que el fixture
+    // quede en su valor sembrado incluso si esta suite no se vuelve a correr.
+    await dataSource.query(
+      'UPDATE product_variant SET stock_quantity = stock_quantity + 1 WHERE id = $1',
+      [LOW_STOCK_VARIANT_ID],
+    );
+    await dataSource.query(
+      'UPDATE product_variant SET stock_quantity = stock_quantity + 1 WHERE id = $1',
+      [AMPLE_STOCK_VARIANT_ID],
     );
   }, 20_000);
 });
