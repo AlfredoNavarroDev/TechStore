@@ -12,6 +12,7 @@ import { CheckoutService } from './checkout.service';
 import { CheckoutController } from './checkout.controller';
 import { PaymentsModule } from '../payments/payments.module';
 import { CouponsModule } from '../coupons/coupons.module';
+import { RecommendationsModule } from '../recommendations/recommendations.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { CouponsModule } from '../coupons/coupons.module';
     ]),
     PaymentsModule,
     CouponsModule,
+    RecommendationsModule,
   ],
   controllers: [CartController, CartCouponController, CheckoutController],
   providers: [CartService, CheckoutService],

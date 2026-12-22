@@ -38,6 +38,14 @@ export class CartController {
     return this.cartService.getCart(this.toActor(user, guestCartId));
   }
 
+  @Get('suggestions')
+  getSuggestions(
+    @CurrentUser() user: JwtPayload | undefined,
+    @Headers(GUEST_CART_HEADER) guestCartId: string | undefined,
+  ) {
+    return this.cartService.getSuggestions(this.toActor(user, guestCartId));
+  }
+
   @Post('items')
   addItem(
     @CurrentUser() user: JwtPayload | undefined,

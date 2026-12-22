@@ -291,6 +291,80 @@ describe('Checkout (e2e)', () => {
       [AMPLE_STOCK_VARIANT_ID],
     );
   }, 20_000);
+
+  it('POST /api/v1/cart/items actualiza recent:user:{id} con el producto agregado', async () => {
+    const email = uniqueEmail();
+    const registerRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({ email, password: 'Str0ngPass!', name: 'Test User' })
+      .expect(201);
+    const accessToken = (registerRes.body as TokenPairBody).accessToken;
+    const userRows = await dataSource.query<{ id: string }[]>(
+      'SELECT id FROM "user" WHERE email = $1',
+      [email],
+    );
+    const userId = userRows[0].id;
+    const mouseRows = await dataSource.query<{ product_id: string }[]>(
+      'SELECT product_id FROM product_variant WHERE id = $1',
+      [AMPLE_STOCK_VARIANT_ID],
+    );
+    const mouseProductId = mouseRows[0].product_id;
+
+    // userId es fresco (registrado en este test) — recent:user:{id} no es un
+    // fixture compartido con otras specs, así que del()+valor absoluto acá es
+    // seguro (a diferencia de related:{id}, ver nota del test siguiente).
+    await redis.del(`recent:user:${userId}`);
+    await addItem(accessToken, AMPLE_STOCK_VARIANT_ID, 1);
+
+    const score = await redis.client.zScore(`recent:user:${userId}`, mouseProductId);
+    expect(score).not.toBeNull();
+
+    await redis.del(`recent:user:${userId}`);
+  });
+
+  it('GET /api/v1/cart/suggestions refleja related:{id} del producto que está en el carrito', async () => {
+    const accessToken = await registerUser();
+    await addItem(accessToken, LOW_STOCK_VARIANT_ID, 1);
+
+    const laptopRows = await dataSource.query<{ product_id: string }[]>(
+      'SELECT product_id FROM product_variant WHERE id = $1',
+      [LOW_STOCK_VARIANT_ID],
+    );
+    const mouseRows = await dataSource.query<{ product_id: string }[]>(
+      'SELECT product_id FROM product_variant WHERE id = $1',
+      [AMPLE_STOCK_VARIANT_ID],
+    );
+    const laptopProductId = laptopRows[0].product_id;
+    const mouseProductId = mouseRows[0].product_id;
+
+    // related:{laptopProductId} es el mismo fixture compartido que usa
+    // recommendations.e2e-spec.ts (Task 1) para este mismo par de productos, y
+    // Jest corre specs en paralelo sin serializar — del() + aserción de valor
+    // absoluto acá colisiona con esa suite. Se usa en cambio un incremento
+    // atómico y su reverso exacto (mismo patrón delta que el test de
+    // "hook de recomendaciones" más arriba), que nunca borra lo que otro
+    // worker haya escrito.
+    const INCREMENT = 3;
+    await redis.client.zIncrBy(`related:${laptopProductId}`, INCREMENT, mouseProductId);
+
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/cart/suggestions')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+
+    expect((res.body as { id: string }[]).map((p) => p.id)).toContain(mouseProductId);
+
+    await redis.client.zIncrBy(`related:${laptopProductId}`, -INCREMENT, mouseProductId);
+  });
+
+  it('GET /api/v1/cart/suggestions responde [] si el carrito está vacío', async () => {
+    const accessToken = await registerUser();
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/cart/suggestions')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    expect(res.body).toEqual([]);
+  });
 });
 
 /**
