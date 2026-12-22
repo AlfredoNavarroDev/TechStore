@@ -322,30 +322,62 @@ describe('Checkout (e2e)', () => {
     await redis.del(`recent:user:${userId}`);
   });
 
-  it('GET /api/v1/cart/suggestions refleja related:{id} del producto que está en el carrito', async () => {
-    const accessToken = await registerUser();
-    await addItem(accessToken, LOW_STOCK_VARIANT_ID, 1);
-
-    const laptopRows = await dataSource.query<{ product_id: string }[]>(
-      'SELECT product_id FROM product_variant WHERE id = $1',
-      [LOW_STOCK_VARIANT_ID],
+  it('GET /api/v1/cart/suggestions refleja related:{id} tras una compra real (hook de recomendaciones)', async () => {
+    // related:{laptopProductId} es el mismo fixture compartido que usa
+    // recommendations.e2e-spec.ts (Task 1) para este mismo par de productos, y
+    // Jest corre specs en paralelo sin serializar. Escribir directo en esa
+    // key (incluso con zIncrBy + reverso) sigue siendo inseguro: sin
+    // try/finally una aserción fallida deja el +N sin revertir para siempre,
+    // y aunque hubiera try/finally, un del() destructivo de
+    // recommendations.e2e-spec.ts intercalado entre el incremento y la
+    // lectura (falso negativo acá) o entre la lectura y el reverso (resta
+    // sobre una key recién vaciada, deja un miembro con score negativo para
+    // la siguiente corrida de esa suite) sigue rompiendo ambos archivos. En
+    // vez de escribir la key a mano, se genera el par con una compra real
+    // (mismo mecanismo que el test "hook de recomendaciones" de arriba) —
+    // recordPurchase solo suma, nunca hace falta revertir ni hacer cleanup,
+    // y la aserción de presencia (toContain) tolera cualquier incremento
+    // concurrente de otras corridas/archivos sobre la misma key. Con solo 2
+    // productos sembrados en todo el catálogo, mouseProductId tampoco puede
+    // quedar fuera del pool de candidatos por competencia.
+    const buyerEmail = uniqueEmail();
+    const buyerRegisterRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({ email: buyerEmail, password: 'Str0ngPass!', name: 'Test User' })
+      .expect(201);
+    const buyerToken = (buyerRegisterRes.body as TokenPairBody).accessToken;
+    const buyerRows = await dataSource.query<{ id: string }[]>(
+      'SELECT id FROM "user" WHERE email = $1',
+      [buyerEmail],
     );
+    const buyerId = buyerRows[0].id;
+
+    const buyerCart = await addItem(buyerToken, LOW_STOCK_VARIANT_ID, 1);
+    await addItem(buyerToken, AMPLE_STOCK_VARIANT_ID, 1);
+
+    const fakeSession = {
+      id: `e2e-suggestions-${Date.now()}`,
+      payment_status: 'paid',
+      amount_total: 100,
+      metadata: {
+        cartId: buyerCart.id,
+        userId: buyerId,
+        fulfillmentType: 'DELIVERY',
+        deliveryFormattedAddress: 'Av. Siempre Viva 742, Lima',
+      },
+    } as unknown as Stripe.Checkout.Session;
+    await paymentsService.confirmCheckoutSession(fakeSession);
+
     const mouseRows = await dataSource.query<{ product_id: string }[]>(
       'SELECT product_id FROM product_variant WHERE id = $1',
       [AMPLE_STOCK_VARIANT_ID],
     );
-    const laptopProductId = laptopRows[0].product_id;
     const mouseProductId = mouseRows[0].product_id;
 
-    // related:{laptopProductId} es el mismo fixture compartido que usa
-    // recommendations.e2e-spec.ts (Task 1) para este mismo par de productos, y
-    // Jest corre specs en paralelo sin serializar — del() + aserción de valor
-    // absoluto acá colisiona con esa suite. Se usa en cambio un incremento
-    // atómico y su reverso exacto (mismo patrón delta que el test de
-    // "hook de recomendaciones" más arriba), que nunca borra lo que otro
-    // worker haya escrito.
-    const INCREMENT = 3;
-    await redis.client.zIncrBy(`related:${laptopProductId}`, INCREMENT, mouseProductId);
+    // Usuario distinto, cuyo carrito solo tiene el laptop — getSuggestions
+    // debe reflejar el par que la compra de arriba acaba de reforzar.
+    const accessToken = await registerUser();
+    await addItem(accessToken, LOW_STOCK_VARIANT_ID, 1);
 
     const res = await request(app.getHttpServer())
       .get('/api/v1/cart/suggestions')
@@ -353,9 +385,7 @@ describe('Checkout (e2e)', () => {
       .expect(200);
 
     expect((res.body as { id: string }[]).map((p) => p.id)).toContain(mouseProductId);
-
-    await redis.client.zIncrBy(`related:${laptopProductId}`, -INCREMENT, mouseProductId);
-  });
+  }, 20_000);
 
   it('GET /api/v1/cart/suggestions responde [] si el carrito está vacío', async () => {
     const accessToken = await registerUser();
