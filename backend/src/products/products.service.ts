@@ -173,6 +173,24 @@ export class ProductsService {
     return product;
   }
 
+  async findByIds(ids: string[]): Promise<Product[]> {
+    if (ids.length === 0) return [];
+    const items = await this.productRepository.find({
+      where: { id: In(ids) },
+      relations: { category: true, variants: true, images: true },
+    });
+    items.forEach((item) =>
+      item.images.sort((a, b) => a.position - b.position),
+    );
+    const itemsById = new Map(items.map((item) => [item.id, item]));
+    const data = ids
+      .map((id) => itemsById.get(id))
+      .filter((item): item is Product => item !== undefined);
+    await this.attachEffectiveStock(data);
+    await this.attachEffectivePrice(data);
+    return data;
+  }
+
   // T069 — CRUD de gestión de inventario (ADMIN, INVENTORY_MANAGER).
 
   async create(dto: CreateProductDto): Promise<Product> {
