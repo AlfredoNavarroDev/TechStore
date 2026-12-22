@@ -31,7 +31,7 @@ function isAuthenticated(actor: CartActor): actor is { accessToken: string } {
   return "accessToken" in actor;
 }
 
-function actorHeaders(actor: CartActor): Record<string, string> {
+export function actorHeaders(actor: CartActor): Record<string, string> {
   if (isAuthenticated(actor)) {
     return { Authorization: `Bearer ${actor.accessToken}` };
   }
