@@ -13,6 +13,14 @@ vi.mock("@/lib/api-client", () => ({
   }),
 }));
 
+vi.mock("next-auth/react", () => ({
+  useSession: vi.fn(() => ({ data: null, status: "unauthenticated" })),
+}));
+
+vi.mock("@/lib/recommendations-client", () => ({
+  getForYouProducts: vi.fn().mockResolvedValue([]),
+}));
+
 describe("CatalogPage", () => {
   it("muestra un estado vacío cuando no hay productos que coincidan", async () => {
     const ui = await CatalogPage({

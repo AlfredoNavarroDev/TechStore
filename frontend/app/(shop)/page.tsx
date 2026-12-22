@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { ProductCard } from "@/components/product-card";
 import { CategoryIconStrip } from "@/components/category-icon-strip";
 import { HeroBanner } from "@/components/hero-banner";
+import { ForYouSection } from "./components/for-you-section";
 
 // T036 — catálogo público: filtro por categoría + búsqueda por texto (FR-002/003).
 // Server Component: searchParams es una Promise en Next.js 16 (App Router).
@@ -65,6 +66,8 @@ export default async function CatalogPage({
           </ul>
         )}
       </div>
+
+      <ForYouSection />
     </div>
   );
 }
