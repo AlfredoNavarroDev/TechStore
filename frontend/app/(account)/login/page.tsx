@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { mergeGuestCartOnLogin } from "@/lib/merge-guest-cart-on-login";
 
 // T065 — login por Credentials (contra POST /auth/login vía NextAuth, T064) y
 // por Google (redirige a Google, T062). callbackUrl viene de dónde el visitante
@@ -39,6 +40,7 @@ function LoginForm() {
         setError("Email o contraseña incorrectos.");
         return;
       }
+      await mergeGuestCartOnLogin();
       router.push(callbackUrl);
     } catch {
       setError("No se pudo iniciar sesión, intentá de nuevo.");

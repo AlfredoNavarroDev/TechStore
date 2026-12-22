@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { register } from "@/lib/api-client";
+import { mergeGuestCartOnLogin } from "@/lib/merge-guest-cart-on-login";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -46,6 +47,7 @@ function RegisterForm() {
         router.push("/login");
         return;
       }
+      await mergeGuestCartOnLogin();
       router.push(callbackUrl);
     } catch (err) {
       setError(

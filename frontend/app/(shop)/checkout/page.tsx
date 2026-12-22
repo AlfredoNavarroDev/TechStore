@@ -41,7 +41,7 @@ export default function CheckoutPage() {
       return () => clearTimeout(timeoutId);
     }
     let cancelled = false;
-    getCart(session.accessToken)
+    getCart({ accessToken: session.accessToken })
       .then((data) => {
         if (!cancelled) setCart(data);
       })

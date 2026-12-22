@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { ConfigService } from '@nestjs/config';
 import { In, Repository } from 'typeorm';
 import { Product } from './entities/product.entity';
 import { ProductVariant } from './entities/product-variant.entity';
@@ -10,8 +11,11 @@ import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { CreateProductVariantDto } from './dto/create-product-variant.dto';
 import { UpdateProductVariantDto } from './dto/update-product-variant.dto';
+import { RedisService } from '../cache/redis.service';
 
 const PAGE_SIZE = 20;
+// Corto a propósito — ver RedisService.getCatalogVersion().
+const CATALOG_CACHE_TTL_SECONDS = 20;
 
 export interface PaginatedProducts {
   data: Product[];
@@ -31,7 +35,18 @@ export class ProductsService {
     private readonly effectiveStockRepository: Repository<ProductEffectiveStockView>,
     @InjectRepository(ProductEffectivePriceView)
     private readonly effectivePriceRepository: Repository<ProductEffectivePriceView>,
+    private readonly redis: RedisService,
+    private readonly config: ConfigService,
   ) {}
+
+  // Los e2e seedean promociones/variantes escribiendo directo con el
+  // repository (saltándose ProductsService/PromotionsService a propósito,
+  // para probar v_product_effective_price aislado) — eso nunca llama
+  // bumpCatalogVersion(), así que la cache serviría precio/stock viejo
+  // durante todo el TTL. Se desactiva en test, no en dev/prod.
+  private get cacheEnabled(): boolean {
+    return this.config.get<string>('NODE_ENV') !== 'test';
+  }
 
   // T050 — completa variant.effectiveStock desde v_product_effective_stock
   // (research.md §3) para los productos ya cargados.
@@ -75,7 +90,19 @@ export class ProductsService {
 
   async findAll(query: FindProductsDto): Promise<PaginatedProducts> {
     const page = query.page && query.page > 0 ? query.page : 1;
+    if (!this.cacheEnabled) return this.findAllUncached(query, page);
 
+    const version = await this.redis.getCatalogVersion();
+    const cacheKey = `products:v${version}:list:${query.category ?? ''}:${query.q ?? ''}:${page}`;
+    return this.redis.getOrSet(cacheKey, CATALOG_CACHE_TTL_SECONDS, () =>
+      this.findAllUncached(query, page),
+    );
+  }
+
+  private async findAllUncached(
+    query: FindProductsDto,
+    page: number,
+  ): Promise<PaginatedProducts> {
     // Paginar solo sobre ids primero — paginar directo con leftJoinAndSelect sobre
     // variants/images multiplicaría filas (uno-a-muchos) y rompería el LIMIT/OFFSET.
     const idsQb = this.productRepository
@@ -124,6 +151,17 @@ export class ProductsService {
   }
 
   async findById(id: string): Promise<Product | null> {
+    if (!this.cacheEnabled) return this.findByIdUncached(id);
+
+    const version = await this.redis.getCatalogVersion();
+    return this.redis.getOrSet(
+      `products:v${version}:detail:${id}`,
+      CATALOG_CACHE_TTL_SECONDS,
+      () => this.findByIdUncached(id),
+    );
+  }
+
+  private async findByIdUncached(id: string): Promise<Product | null> {
     const product = await this.productRepository.findOne({
       where: { id },
       relations: { category: true, variants: true, images: true },
@@ -140,6 +178,7 @@ export class ProductsService {
   async create(dto: CreateProductDto): Promise<Product> {
     const product = this.productRepository.create(dto);
     const saved = await this.productRepository.save(product);
+    await this.redis.bumpCatalogVersion();
     return (await this.findById(saved.id)) as Product;
   }
 
@@ -149,6 +188,7 @@ export class ProductsService {
       throw new NotFoundException('Producto no encontrado');
     }
     await this.productRepository.update(id, dto);
+    await this.redis.bumpCatalogVersion();
     return (await this.findById(id)) as Product;
   }
 
@@ -160,6 +200,7 @@ export class ProductsService {
     // ON DELETE CASCADE en product_variant/product_image (migración Catalog) —
     // no hace falta borrarlos a mano acá.
     await this.productRepository.remove(existing);
+    await this.redis.bumpCatalogVersion();
   }
 
   private async findVariantOfProduct(
@@ -189,7 +230,9 @@ export class ProductsService {
       ...dto,
       productId,
     });
-    return this.productVariantRepository.save(variant);
+    const saved = await this.productVariantRepository.save(variant);
+    await this.redis.bumpCatalogVersion();
+    return saved;
   }
 
   async updateVariant(
@@ -199,11 +242,13 @@ export class ProductsService {
   ): Promise<ProductVariant> {
     await this.findVariantOfProduct(productId, variantId);
     await this.productVariantRepository.update(variantId, dto);
+    await this.redis.bumpCatalogVersion();
     return this.findVariantOfProduct(productId, variantId);
   }
 
   async removeVariant(productId: string, variantId: string): Promise<void> {
     const variant = await this.findVariantOfProduct(productId, variantId);
     await this.productVariantRepository.remove(variant);
+    await this.redis.bumpCatalogVersion();
   }
 }

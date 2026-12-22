@@ -75,8 +75,9 @@ cifrada de NextAuth evita la fragilidad de cookies cross-site entre Render y Ver
 
 > Esta decisión **reemplaza** el diseño original (Redis con TTL) por una race condition real
 > que ese diseño no resolvía — ver "Race Condition" abajo. El uso de Redis para holds queda
-> descartado; Redis sigue siendo necesario solo para el carrito de invitado (research.md más
-> abajo, sección de alcance de Redis).
+> descartado. El alcance de Redis en el proyecto quedó en carrito de invitado — y, desde la
+> revisión de §13 de abajo, también cache de catálogo con invalidación por versión — nunca
+> holds de stock.
 
 **Decision**: Se agrega la entidad `StockHold` (Postgres — ver `data-model.md`): `id`,
 `cartId`, `productVariantId`, `quantity`, `expiresAt` (`createdAt` + 15 min). La disponibilidad
@@ -371,7 +372,7 @@ garantizado a nivel de base de datos sin importar qué código dispare el `INSER
   se prefirió por ser el mismo principio que `chk_stock_non_negative`: la base de datos hace
   cumplir el invariante, no la disciplina del desarrollador.
 
-## 13. Promociones automáticas — cálculo de precio efectivo (FR-032..035)
+## 13. Promociones automáticas — cálculo de precio efectivo (FR-032..035) — **REVISADO: cache de catálogo sí, con versión + TTL corto**
 
 **Decision**: el precio con descuento de `Promotion` se calcula **al leer** (catálogo, detalle
 de producto, carrito), nunca se persiste en `ProductVariant`. La consulta de catálogo hace un
@@ -394,10 +395,21 @@ auto-vencimiento de `StockHold` en §3).
 ve el catálogo y paga, se re-calcula en el checkout (mismo patrón de revalidación que stock
 FR-020 y cupón FR-030), no se garantiza el precio visto minutos antes.
 
-**Alternatives considered**: cachear el precio efectivo en Redis con invalidación al
-crear/editar una promoción — reintroduce una segunda fuente de verdad para algo que ya se
-descartó explícitamente para catálogo en la validación de alcance de Redis; el cálculo en
-lectura sobre Postgres es suficientemente barato a escala de portafolio (Principio V).
+**Alternatives considered (original)**: cachear el precio efectivo en Redis con invalidación al
+crear/editar una promoción — se descartó por reintroducir una segunda fuente de verdad; el
+cálculo en lectura sobre Postgres es suficientemente barato a escala de portafolio (Principio V).
+
+> **Revisión**: se implementó igual (`ProductsService`/`CategoriesService`, `RedisService.get­CatalogVersion`/`bumpCatalogVersion`), a propósito, para ejercitar Redis como cache real en
+> el portafolio — no por necesidad de performance. La objeción original (segunda fuente de
+> verdad) se mitiga, no se resuelve del todo: un contador de versión compartido en vez de keys
+> sueltas (cualquier mutación de producto/variante/categoría/promoción, o un pago confirmado,
+> hace `INCR catalog:version` y todas las keys viejas quedan huérfanas, sin SCAN/borrado
+> manual) + TTL corto (20s) que acota el único caso sin evento de invalidación: un `StockHold`
+> que vence solo por tiempo (§3, sin cron) — el peor caso de stock/precio stale queda limitado
+> a esos 20s, no a "siempre". Fail-open en `RedisService.getOrSet`/`getCatalogVersion`: si Redis
+> falla, se loguea y se sirve directo de Postgres — el catálogo no depende duro de Redis para
+> funcionar, solo para ser un poco más rápido. Desactivado bajo `NODE_ENV=test` porque los e2e
+> siembran datos directo por repository (sin pasar por los services que hacen `bumpCatalogVersion()`).
 
 ## 14. Audit log de acciones privilegiadas (FR-036)
 

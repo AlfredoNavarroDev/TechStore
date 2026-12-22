@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { Promotion } from './entities/promotion.entity';
 import { CreatePromotionDto } from './dto/create-promotion.dto';
 import { UpdatePromotionDto } from './dto/update-promotion.dto';
+import { RedisService } from '../cache/redis.service';
 
 // T098 — CRUD de promociones (ADMIN, US7, data-model.md §Promotion). El
 // cálculo de precio efectivo en sí vive en v_product_effective_price
@@ -14,13 +15,14 @@ export class PromotionsService {
   constructor(
     @InjectRepository(Promotion)
     private readonly promotionRepository: Repository<Promotion>,
+    private readonly redis: RedisService,
   ) {}
 
   findAll(): Promise<Promotion[]> {
     return this.promotionRepository.find({ order: { createdAt: 'DESC' } });
   }
 
-  create(dto: CreatePromotionDto): Promise<Promotion> {
+  async create(dto: CreatePromotionDto): Promise<Promotion> {
     const promotion = this.promotionRepository.create({
       name: dto.name,
       discountType: dto.discountType,
@@ -33,7 +35,10 @@ export class PromotionsService {
       validUntil: new Date(dto.validUntil),
       active: dto.active ?? true,
     });
-    return this.promotionRepository.save(promotion);
+    const saved = await this.promotionRepository.save(promotion);
+    // Cambia el precio efectivo que ProductsService cachea — research.md §13.
+    await this.redis.bumpCatalogVersion();
+    return saved;
   }
 
   async update(id: string, dto: UpdatePromotionDto): Promise<Promotion> {
@@ -58,6 +63,8 @@ export class PromotionsService {
       promotion.validUntil = new Date(dto.validUntil);
     }
     if (dto.active !== undefined) promotion.active = dto.active;
-    return this.promotionRepository.save(promotion);
+    const saved = await this.promotionRepository.save(promotion);
+    await this.redis.bumpCatalogVersion();
+    return saved;
   }
 }

@@ -10,6 +10,7 @@ jest.mock('redis', () => {
       get: jest.fn(),
       set: jest.fn(),
       del: jest.fn(),
+      incr: jest.fn(),
     })),
   };
 });
@@ -94,6 +95,61 @@ describe('RedisService', () => {
         JSON.stringify('fresh'),
         { EX: 60 },
       );
+    });
+
+    it('fail-open: si el GET de Redis tira error, igual ejecuta fn y retorna fresh', async () => {
+      (service.client.get as jest.Mock).mockRejectedValue(
+        new Error('ECONNRESET'),
+      );
+      const fn = jest.fn().mockResolvedValue('fresh');
+
+      const result = await service.getOrSet('key', 60, fn);
+
+      expect(result).toBe('fresh');
+      expect(fn).toHaveBeenCalled();
+    });
+
+    it('fail-open: si el SET de Redis tira error, igual retorna fresh (no cachea, no rompe)', async () => {
+      (service.client.get as jest.Mock).mockResolvedValue(null);
+      (service.client.set as jest.Mock).mockRejectedValue(
+        new Error('ECONNRESET'),
+      );
+      const fn = jest.fn().mockResolvedValue('fresh');
+
+      const result = await service.getOrSet('key', 60, fn);
+
+      expect(result).toBe('fresh');
+    });
+  });
+
+  describe('catalog version (cache de catálogo, research.md §13 revisado)', () => {
+    it('getCatalogVersion retorna 0 si la key no existe', async () => {
+      (service.client.get as jest.Mock).mockResolvedValue(null);
+      expect(await service.getCatalogVersion()).toBe(0);
+    });
+
+    it('getCatalogVersion retorna el número guardado', async () => {
+      (service.client.get as jest.Mock).mockResolvedValue('12');
+      expect(await service.getCatalogVersion()).toBe(12);
+    });
+
+    it('getCatalogVersion fail-open: retorna 0 si Redis tira error', async () => {
+      (service.client.get as jest.Mock).mockRejectedValue(
+        new Error('ECONNRESET'),
+      );
+      expect(await service.getCatalogVersion()).toBe(0);
+    });
+
+    it('bumpCatalogVersion llama INCR sobre la key compartida', async () => {
+      await service.bumpCatalogVersion();
+      expect(service.client.incr).toHaveBeenCalledWith('catalog:version');
+    });
+
+    it('bumpCatalogVersion fail-open: no lanza si Redis tira error', async () => {
+      (service.client.incr as jest.Mock).mockRejectedValue(
+        new Error('ECONNRESET'),
+      );
+      await expect(service.bumpCatalogVersion()).resolves.toBeUndefined();
     });
   });
 });

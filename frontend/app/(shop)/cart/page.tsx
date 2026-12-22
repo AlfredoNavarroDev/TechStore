@@ -7,6 +7,7 @@ import {
   getCart,
   removeCartItem,
   updateCartItem,
+  type CartActor,
   type CartView,
 } from "@/lib/cart-client";
 import CouponInput from "./components/coupon-input";
@@ -15,8 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Card, CardContent } from "@/components/ui/card";
 
-// Carrito autenticado (Postgres). El invitado (Redis/header) queda fuera de este alcance
-// porque el checkout exige login de todas formas.
+// Invitado (Redis) o autenticado (Postgres) — cart-client.ts resuelve cuál
+// según la sesión. El checkout sigue exigiendo login (FR-021), eso no cambia acá.
 export default function CartPage() {
   const { data: session, status: sessionStatus } = useSession();
   const [cart, setCart] = useState<CartView | null>(null);
@@ -24,13 +25,15 @@ export default function CartPage() {
   const [error, setError] = useState<string | null>(null);
   const [pendingItemId, setPendingItemId] = useState<string | null>(null);
 
+  const actor: CartActor =
+    sessionStatus === "authenticated" && session?.accessToken
+      ? { accessToken: session.accessToken }
+      : {};
+
   useEffect(() => {
-    if (sessionStatus !== "authenticated") {
-      const timeoutId = setTimeout(() => setIsLoading(false), 0);
-      return () => clearTimeout(timeoutId);
-    }
+    if (sessionStatus === "loading") return;
     let cancelled = false;
-    getCart(session.accessToken)
+    getCart(actor)
       .then((data) => {
         if (!cancelled) setCart(data);
       })
@@ -45,14 +48,15 @@ export default function CartPage() {
     return () => {
       cancelled = true;
     };
-  }, [sessionStatus, session]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionStatus, session?.accessToken]);
 
   async function handleQuantityChange(itemId: string, quantity: number) {
-    if (!session || quantity < 1) return;
+    if (quantity < 1) return;
     setPendingItemId(itemId);
     setError(null);
     try {
-      const updated = await updateCartItem(session.accessToken, itemId, quantity);
+      const updated = await updateCartItem(actor, itemId, quantity);
       setCart(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo actualizar la cantidad.");
@@ -62,11 +66,10 @@ export default function CartPage() {
   }
 
   async function handleRemove(itemId: string) {
-    if (!session) return;
     setPendingItemId(itemId);
     setError(null);
     try {
-      const updated = await removeCartItem(session.accessToken, itemId);
+      const updated = await removeCartItem(actor, itemId);
       setCart(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo eliminar el producto.");
@@ -79,18 +82,6 @@ export default function CartPage() {
     return (
       <div className="mx-auto w-full max-w-3xl px-6 py-10">
         <p className="text-sm text-muted-foreground">Cargando carrito...</p>
-      </div>
-    );
-  }
-
-  if (sessionStatus !== "authenticated") {
-    return (
-      <div className="mx-auto w-full max-w-3xl px-6 py-10">
-        <h1 className="text-2xl font-semibold text-foreground">Carrito</h1>
-        <p className="mt-4 text-sm text-muted-foreground">Inicia sesión para ver tu carrito.</p>
-        <Button asChild className="mt-4">
-          <Link href="/api/auth/signin">Iniciar sesión</Link>
-        </Button>
       </div>
     );
   }
@@ -149,7 +140,9 @@ export default function CartPage() {
 
       {!isEmpty && cart && (
         <>
-          <CouponInput cart={cart} accessToken={session.accessToken} onCartChange={setCart} />
+          {sessionStatus === "authenticated" && session?.accessToken && (
+            <CouponInput cart={cart} accessToken={session.accessToken} onCartChange={setCart} />
+          )}
 
           <Card className="mt-6">
             <CardContent className="p-4">

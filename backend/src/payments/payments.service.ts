@@ -11,6 +11,7 @@ import { OrderItem } from '../orders/entities/order-item.entity';
 import { Payment, PaymentStatus } from './entities/payment.entity';
 import { CartItem } from '../cart/entities/cart-item.entity';
 import { ProductEffectivePriceView } from '../products/entities/product-effective-price.view';
+import { RedisService } from '../cache/redis.service';
 
 interface PgDriverError {
   code?: string;
@@ -25,7 +26,10 @@ interface PgDriverError {
 export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
 
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    private readonly redis: RedisService,
+  ) {}
 
   async confirmCheckoutSession(
     session: Stripe.Checkout.Session,
@@ -120,6 +124,10 @@ export class PaymentsService {
       }
 
       await queryRunner.commitTransaction();
+      // Stock recién descontado (trg_order_item_settle_inventory) — el
+      // catálogo cacheado por ProductsService debe reflejarlo ya, no esperar
+      // el TTL (RedisService.getCatalogVersion).
+      await this.redis.bumpCatalogVersion();
     } catch (error) {
       await queryRunner.rollbackTransaction();
       if (this.isDuplicatePaymentError(error)) {

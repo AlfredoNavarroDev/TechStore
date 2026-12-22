@@ -75,6 +75,31 @@ describe("VariantSelector stock badge", () => {
   });
 });
 
+describe("VariantSelector add-to-cart as guest", () => {
+  it("lets an unauthenticated visitor add to cart (guest cart, no login wall)", async () => {
+    useSessionMock.mockReturnValue({ data: null, status: "unauthenticated" });
+    addCartItemMock.mockResolvedValueOnce({
+      id: "guest-1",
+      guest: true,
+      items: [{ quantity: 1 }],
+    });
+
+    render(
+      <CartCountProvider>
+        <VariantSelector variants={[baseVariant]} />
+      </CartCountProvider>,
+    );
+
+    const button = screen.getByRole("button", { name: /agregar al carrito/i });
+    expect(button).not.toBeDisabled();
+
+    await userEvent.click(button);
+
+    expect(addCartItemMock).toHaveBeenCalledWith({}, baseVariant.id, 1);
+    expect(await screen.findByText(/agregado al carrito/i)).toBeInTheDocument();
+  });
+});
+
 describe("VariantSelector add-to-cart / shared cart count", () => {
   it("publishes the real cart total from the addCartItem response to the shared count", async () => {
     useSessionMock.mockReturnValue({

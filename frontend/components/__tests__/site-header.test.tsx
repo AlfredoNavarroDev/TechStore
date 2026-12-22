@@ -7,8 +7,9 @@ vi.mock("next-auth/react", () => ({
   useSession: () => useSessionMock(),
   signOut: vi.fn(),
 }));
+const getCartMock = vi.fn().mockResolvedValue({ items: [] });
 vi.mock("@/lib/cart-client", () => ({
-  getCart: vi.fn().mockResolvedValue({ items: [] }),
+  getCart: (...args: unknown[]) => getCartMock(...args),
 }));
 
 import { SiteHeader } from "@/components/site-header";
@@ -98,6 +99,16 @@ describe("SiteHeader", () => {
       .getAllByRole("link")
       .filter((link) => link.getAttribute("href") === "/delivery");
     expect(deliveryLinks).toHaveLength(0);
+  });
+
+  it("fetches and shows the guest cart count for an unauthenticated visitor (guest cart in Redis)", async () => {
+    useSessionMock.mockReturnValue({ data: null, status: "unauthenticated" });
+    getCartMock.mockResolvedValueOnce({ items: [{ quantity: 2 }] });
+
+    renderHeader();
+
+    expect(await screen.findByText("2")).toBeInTheDocument();
+    expect(getCartMock).toHaveBeenCalledWith({});
   });
 
   it("updates the cart badge when the shared count changes elsewhere in the tree", async () => {

@@ -56,18 +56,67 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   /**
    * Cache-aside: retorna el valor cacheado si existe, si no ejecuta `fn`,
    * cachea el resultado con el TTL dado y lo retorna.
-   * Uso principal: cache de catálogo (products/categories), ver ADR 0002.
+   *
+   * Fail-open: a diferencia de get()/set() (que sí lanzan — el carrito de
+   * invitado VIVE en Redis, sin eso no hay fallback posible), esto solo
+   * cachea una consulta que igual tiene fuente de verdad en Postgres. Si
+   * Redis falla a mitad de sesión, el catálogo no se tiene por qué caer con
+   * él — se loguea y se sirve directo de la DB, como si no hubiera cache.
    */
   async getOrSet<T>(
     key: string,
     ttlSeconds: number,
     fn: () => Promise<T>,
   ): Promise<T> {
-    const cached = await this.get<T>(key);
+    let cached: T | null = null;
+    try {
+      cached = await this.get<T>(key);
+    } catch (err) {
+      this.logger.warn(
+        `Cache read falló para "${key}", sirviendo directo de la fuente: ${(err as Error).message}`,
+      );
+    }
     if (cached !== null) return cached;
 
     const fresh = await fn();
-    await this.set(key, fresh, ttlSeconds);
+    try {
+      await this.set(key, fresh, ttlSeconds);
+    } catch (err) {
+      this.logger.warn(
+        `Cache write falló para "${key}": ${(err as Error).message}`,
+      );
+    }
     return fresh;
+  }
+
+  // Cache de catálogo (products/categories/promotions, research.md §13): un
+  // único contador compartido en vez de borrar keys una por una — cualquier
+  // mutación que afecte el catálogo llama bumpCatalogVersion() y listo, todas
+  // las keys viejas (ya tienen el número de versión adentro) quedan huérfanas.
+  // El TTL de cada key cubre el único caso sin evento de invalidación: un
+  // StockHold que vence solo por tiempo (research.md §3, sin cron) — research
+  // descartó cachear catálogo por esto mismo; acá se acepta el stale window
+  // acotado al TTL a propósito, para poder usar Redis como cache real.
+  // Fail-open igual que getOrSet — ver comentario arriba.
+  async getCatalogVersion(): Promise<number> {
+    try {
+      const value = await this.client.get('catalog:version');
+      return value ? Number(value) : 0;
+    } catch (err) {
+      this.logger.warn(
+        `No se pudo leer catalog:version, se usa 0: ${(err as Error).message}`,
+      );
+      return 0;
+    }
+  }
+
+  async bumpCatalogVersion(): Promise<void> {
+    try {
+      await this.client.incr('catalog:version');
+    } catch (err) {
+      this.logger.warn(
+        `No se pudo incrementar catalog:version: ${(err as Error).message}`,
+      );
+    }
   }
 }

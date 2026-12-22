@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { Menu, ShoppingCart, Store } from "lucide-react";
-import { getCart } from "@/lib/cart-client";
+import { getCart, type CartActor } from "@/lib/cart-client";
 import { useCartCount } from "@/lib/cart-count-context";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,12 +38,13 @@ export function SiteHeader() {
   const [isBumping, setIsBumping] = useState(false);
 
   useEffect(() => {
-    if (status !== "authenticated" || !session?.accessToken) {
-      setCartCount(0);
-      return;
-    }
+    if (status === "loading") return;
     let cancelled = false;
-    getCart(session.accessToken)
+    const actor: CartActor =
+      status === "authenticated" && session?.accessToken
+        ? { accessToken: session.accessToken }
+        : {};
+    getCart(actor)
       .then((cart) => {
         if (!cancelled) {
           setCartCount(cart.items.reduce((sum, item) => sum + item.quantity, 0));

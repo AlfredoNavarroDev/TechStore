@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import type { ProductVariant } from "@/lib/api-client";
-import { addCartItem } from "@/lib/cart-client";
+import { addCartItem, type CartActor } from "@/lib/cart-client";
 import { Badge } from "@/components/ui/badge";
 import { getStockStatus, STOCK_BADGE_CLASS, STOCK_STATUS_LABEL } from "@/lib/stock-status";
 import { useCartCount } from "@/lib/cart-count-context";
@@ -38,11 +38,13 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
   }
 
   async function handleAddToCart() {
-    if (!session) return;
     setIsAdding(true);
     setAddStatus({ kind: "idle" });
     try {
-      const updatedCart = await addCartItem(session.accessToken, selected.id, quantity);
+      const actor: CartActor = session
+        ? { accessToken: session.accessToken }
+        : {};
+      const updatedCart = await addCartItem(actor, selected.id, quantity);
       setCount(updatedCart.items.reduce((sum, item) => sum + item.quantity, 0));
       setAddStatus({ kind: "success" });
     } catch (err) {
@@ -125,23 +127,14 @@ export function VariantSelector({ variants }: { variants: ProductVariant[] }) {
         />
       </div>
 
-      {sessionStatus !== "authenticated" ? (
-        <Link
-          href="/api/auth/signin"
-          className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
-        >
-          Inicia sesión para agregar al carrito
-        </Link>
-      ) : (
-        <button
-          type="button"
-          onClick={handleAddToCart}
-          disabled={availableStock === 0 || isAdding}
-          className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
-        >
-          {isAdding ? "Agregando..." : "Agregar al carrito"}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={handleAddToCart}
+        disabled={availableStock === 0 || isAdding || sessionStatus === "loading"}
+        className="mt-4 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+      >
+        {isAdding ? "Agregando..." : "Agregar al carrito"}
+      </button>
 
       {addStatus.kind === "success" && (
         <p className="mt-2 text-sm text-success">
