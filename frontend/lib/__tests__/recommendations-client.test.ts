@@ -42,6 +42,11 @@ describe("recommendations-client", () => {
     expect(await getRelatedProducts("p1")).toEqual([]);
   });
 
+  it("getRelatedProducts retorna [] si fetch rechaza (conexión caída, nunca rompe la sección)", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error("connection refused"));
+    expect(await getRelatedProducts("p1")).toEqual([]);
+  });
+
   it("getForYouProducts manda el header de invitado cuando el actor no está logueado", async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -58,6 +63,11 @@ describe("recommendations-client", () => {
     );
   });
 
+  it("getForYouProducts retorna [] si fetch rechaza (conexión caída, nunca rompe la sección)", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error("connection refused"));
+    expect(await getForYouProducts({ guestCartId: "g1" })).toEqual([]);
+  });
+
   it("getCartSuggestions hace GET /cart/suggestions", async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -72,6 +82,11 @@ describe("recommendations-client", () => {
         headers: expect.objectContaining({ Authorization: "Bearer tok" }),
       }),
     );
+  });
+
+  it("getCartSuggestions retorna [] si fetch rechaza (conexión caída, nunca rompe la sección)", async () => {
+    global.fetch = vi.fn().mockRejectedValue(new Error("connection refused"));
+    expect(await getCartSuggestions({ accessToken: "tok" })).toEqual([]);
   });
 
   it("recordProductView hace POST /recommendations/view y traga errores de red sin lanzar", async () => {
