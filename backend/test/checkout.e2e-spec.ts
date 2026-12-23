@@ -7,6 +7,7 @@ import {
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
+import { randomUUID } from 'crypto';
 import Stripe from 'stripe';
 import { AppModule } from './../src/app.module';
 import { GlobalExceptionFilter } from '../src/common/filters/global-exception.filter';
@@ -78,6 +79,20 @@ describe('Checkout (e2e)', () => {
   let paymentsService: PaymentsService;
   let redis: RedisService;
 
+  // Fixture propio de este archivo (Task 4 del fix wave): LAPTOP_PRODUCT_ID y
+  // AMPLE_STOCK_VARIANT_ID (mouse) comparten brand 'TechBrand' (ver
+  // CatalogSeed1787199286289), así que el test de abajo que compra ambos y
+  // luego chequea /cart/suggestions pasaría igual vía el fallback por
+  // categoría/marca de Postgres aunque el camino real de related:{id} en
+  // Redis estuviera roto — era tan tautológico como el de
+  // recommendations.e2e-spec.ts. Se reemplaza el mouse por este producto
+  // nuevo, sin categoría ni marca en común con el laptop, para que la
+  // aserción solo pueda pasar por la escritura real de recordPurchase.
+  const fixtureSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  let fixtureCategoryId: string;
+  let fixtureProductId: string;
+  let fixtureVariantId: string;
+
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -98,9 +113,56 @@ describe('Checkout (e2e)', () => {
     dataSource = app.get(DataSource);
     paymentsService = moduleFixture.get(PaymentsService);
     redis = moduleFixture.get(RedisService);
+
+    fixtureCategoryId = randomUUID();
+    fixtureProductId = randomUUID();
+    fixtureVariantId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO category (id, name, slug) VALUES ($1, $2, $3)`,
+      [
+        fixtureCategoryId,
+        `E2E Checkout Cat ${fixtureSuffix}`,
+        `e2e-checkout-cat-${fixtureSuffix}`,
+      ],
+    );
+    await dataSource.query(
+      `INSERT INTO product (id, name, description, brand, category_id) VALUES ($1, $2, NULL, $3, $4)`,
+      [
+        fixtureProductId,
+        `E2E Checkout Product ${fixtureSuffix}`,
+        `Brand-E2E-Checkout-${fixtureSuffix}`,
+        fixtureCategoryId,
+      ],
+    );
+    await dataSource.query(
+      `INSERT INTO product_variant (id, product_id, attributes, price_cents, stock_quantity) VALUES ($1, $2, '{}'::jsonb, 1000, 1000)`,
+      [fixtureVariantId, fixtureProductId],
+    );
   });
 
   afterAll(async () => {
+    // El test de abajo compra fixtureVariantId de verdad (confirmCheckoutSession)
+    // — eso deja filas en order_item y cart_item (trg_cart_convert_on_order
+    // solo marca Cart.status = CONVERTED, no borra cart_item) apuntando a la
+    // variante con ON DELETE RESTRICT. Sin borrarlas primero, el DELETE de
+    // product_variant de abajo falla con una violación de FK.
+    await dataSource.query(
+      `DELETE FROM order_item WHERE product_variant_id = $1`,
+      [fixtureVariantId],
+    );
+    await dataSource.query(
+      `DELETE FROM cart_item WHERE product_variant_id = $1`,
+      [fixtureVariantId],
+    );
+    await dataSource.query(`DELETE FROM product_variant WHERE id = $1`, [
+      fixtureVariantId,
+    ]);
+    await dataSource.query(`DELETE FROM product WHERE id = $1`, [
+      fixtureProductId,
+    ]);
+    await dataSource.query(`DELETE FROM category WHERE id = $1`, [
+      fixtureCategoryId,
+    ]);
     await app.close();
   });
 
@@ -275,7 +337,10 @@ describe('Checkout (e2e)', () => {
       mouseProductId,
     );
     expect((relatedScore ?? 0) - relatedBefore).toBe(1);
-    const popularAfter = await redis.client.zScore('popular:global', laptopProductId);
+    const popularAfter = await redis.client.zScore(
+      'popular:global',
+      laptopProductId,
+    );
     expect(popularAfter).toBe(popularBefore + 1);
 
     // Este confirmCheckoutSession real decrementó stock_quantity vía
@@ -316,30 +381,40 @@ describe('Checkout (e2e)', () => {
     await redis.del(`recent:user:${userId}`);
     await addItem(accessToken, AMPLE_STOCK_VARIANT_ID, 1);
 
-    const score = await redis.client.zScore(`recent:user:${userId}`, mouseProductId);
+    const score = await redis.client.zScore(
+      `recent:user:${userId}`,
+      mouseProductId,
+    );
     expect(score).not.toBeNull();
 
     await redis.del(`recent:user:${userId}`);
   });
 
-  it('GET /api/v1/cart/suggestions refleja related:{id} tras una compra real (hook de recomendaciones)', async () => {
+  it('GET /api/v1/cart/suggestions refleja related:{id} tras una compra real (hook de recomendaciones) — no el fallback por categoría/marca', async () => {
+    // Fix (Task 4, test-tautología): esta prueba compraba laptop + mouse, y
+    // ambos comparten brand 'TechBrand' (CatalogSeed1787199286289) — el
+    // fallback por categoría/marca de getRelatedForProducts devuelve el mouse
+    // igual aunque el related:{id} real nunca se hubiera escrito, así que la
+    // aserción original no probaba el hook de recomendaciones en absoluto.
+    // fixtureProductId no comparte categoría ni marca con el laptop, así que
+    // solo puede aparecer acá vía el related:{id} que recordPurchase escribió
+    // de verdad tras confirmCheckoutSession.
+    //
     // related:{laptopProductId} es el mismo fixture compartido que usa
-    // recommendations.e2e-spec.ts (Task 1) para este mismo par de productos, y
-    // Jest corre specs en paralelo sin serializar. Escribir directo en esa
-    // key (incluso con zIncrBy + reverso) sigue siendo inseguro: sin
-    // try/finally una aserción fallida deja el +N sin revertir para siempre,
-    // y aunque hubiera try/finally, un del() destructivo de
-    // recommendations.e2e-spec.ts intercalado entre el incremento y la
-    // lectura (falso negativo acá) o entre la lectura y el reverso (resta
-    // sobre una key recién vaciada, deja un miembro con score negativo para
-    // la siguiente corrida de esa suite) sigue rompiendo ambos archivos. En
-    // vez de escribir la key a mano, se genera el par con una compra real
-    // (mismo mecanismo que el test "hook de recomendaciones" de arriba) —
-    // recordPurchase solo suma, nunca hace falta revertir ni hacer cleanup,
-    // y la aserción de presencia (toContain) tolera cualquier incremento
-    // concurrente de otras corridas/archivos sobre la misma key. Con solo 2
-    // productos sembrados en todo el catálogo, mouseProductId tampoco puede
-    // quedar fuera del pool de candidatos por competencia.
+    // recommendations.e2e-spec.ts (Task 1) para este mismo producto, y Jest
+    // corre specs en paralelo sin serializar. Escribir directo en esa key
+    // (incluso con zIncrBy + reverso) sigue siendo inseguro: sin try/finally
+    // una aserción fallida deja el +N sin revertir para siempre, y aunque
+    // hubiera try/finally, un del() destructivo de recommendations.e2e-spec.ts
+    // intercalado entre el incremento y la lectura (falso negativo acá) o
+    // entre la lectura y el reverso (resta sobre una key recién vaciada, deja
+    // un miembro con score negativo para la siguiente corrida de esa suite)
+    // sigue rompiendo ambos archivos. En vez de escribir la key a mano, se
+    // genera el par con una compra real (mismo mecanismo que el test "hook de
+    // recomendaciones" de arriba) — recordPurchase solo suma, nunca hace
+    // falta revertir ni hacer cleanup, y la aserción de presencia (toContain)
+    // tolera cualquier incremento concurrente de otras corridas/archivos
+    // sobre la misma key.
     const buyerEmail = uniqueEmail();
     const buyerRegisterRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
@@ -353,7 +428,7 @@ describe('Checkout (e2e)', () => {
     const buyerId = buyerRows[0].id;
 
     const buyerCart = await addItem(buyerToken, LOW_STOCK_VARIANT_ID, 1);
-    await addItem(buyerToken, AMPLE_STOCK_VARIANT_ID, 1);
+    await addItem(buyerToken, fixtureVariantId, 1);
 
     const fakeSession = {
       id: `e2e-suggestions-${Date.now()}`,
@@ -368,12 +443,6 @@ describe('Checkout (e2e)', () => {
     } as unknown as Stripe.Checkout.Session;
     await paymentsService.confirmCheckoutSession(fakeSession);
 
-    const mouseRows = await dataSource.query<{ product_id: string }[]>(
-      'SELECT product_id FROM product_variant WHERE id = $1',
-      [AMPLE_STOCK_VARIANT_ID],
-    );
-    const mouseProductId = mouseRows[0].product_id;
-
     // Usuario distinto, cuyo carrito solo tiene el laptop — getSuggestions
     // debe reflejar el par que la compra de arriba acaba de reforzar.
     const accessToken = await registerUser();
@@ -384,8 +453,39 @@ describe('Checkout (e2e)', () => {
       .set('Authorization', `Bearer ${accessToken}`)
       .expect(200);
 
-    expect((res.body as { id: string }[]).map((p) => p.id)).toContain(mouseProductId);
+    expect((res.body as { id: string }[]).map((p) => p.id)).toContain(
+      fixtureProductId,
+    );
   }, 20_000);
+
+  it('POST /api/v1/cart/items sin x-guest-cart-id (invitado nuevo) deja recent:guest:{id} no vacío con el id que el backend minteó (fix: señal de cold-start ya no se pierde)', async () => {
+    // No se manda x-guest-cart-id — addItem() mintea un guestCartId nuevo
+    // internamente (crypto.randomUUID()) y lo devuelve en CartView.id. Antes
+    // del fix, recordCartAdd recibía el actor original (sin guestCartId), así
+    // que actorKey() devolvía null y la escritura en recent:guest:{id} se
+    // perdía en silencio justo en el caso de cold-start que la
+    // personalización más necesita.
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/cart/items')
+      .send({ productVariantId: AMPLE_STOCK_VARIANT_ID, quantity: 1 })
+      .expect(201);
+    const cart = res.body as CartViewBody;
+    expect(cart.guest).toBe(true);
+
+    const mouseRows = await dataSource.query<{ product_id: string }[]>(
+      'SELECT product_id FROM product_variant WHERE id = $1',
+      [AMPLE_STOCK_VARIANT_ID],
+    );
+    const mouseProductId = mouseRows[0].product_id;
+
+    const score = await redis.client.zScore(
+      `recent:guest:${cart.id}`,
+      mouseProductId,
+    );
+    expect(score).not.toBeNull();
+
+    await redis.del(`recent:guest:${cart.id}`);
+  });
 
   it('GET /api/v1/cart/suggestions responde [] si el carrito está vacío', async () => {
     const accessToken = await registerUser();
