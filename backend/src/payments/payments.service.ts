@@ -162,31 +162,46 @@ export class PaymentsService {
       await queryRunner.release();
     }
 
-    const user = await this.usersService.findById(userId);
-    if (user) {
-      const itemsWithNames = await this.dataSource.getRepository(OrderItem).find({
-        where: { orderId: order.id },
-        relations: { productVariant: { product: true } },
-      });
-      const frontendUrl =
-        this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
-      await this.emailService.send({
-        to: user.email,
-        ...orderConfirmationEmail({
-          customerName: user.name,
-          orderId: order.id,
-          items: itemsWithNames.map((item) => ({
-            name: item.productVariant.product.name,
-            quantity: item.quantity,
-            unitPriceCents: item.unitPriceCents,
-          })),
-          deliveryFeeCents: order.deliveryFeeCents,
-          discountCents: order.discountCents,
-          totalCents: order.totalCents,
-          deliveryAddress: order.deliveryFormattedAddress,
-          orderUrl: `${frontendUrl}/orders`,
-        }),
-      });
+    try {
+      const user = await this.usersService.findById(userId);
+      if (user) {
+        const itemsWithNames = await this.dataSource
+          .getRepository(OrderItem)
+          .find({
+            where: { orderId: order.id },
+            relations: { productVariant: { product: true } },
+          });
+        const frontendUrl =
+          this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
+        await this.emailService.send({
+          to: user.email,
+          ...orderConfirmationEmail({
+            customerName: user.name,
+            orderId: order.id,
+            items: itemsWithNames.map((item) => ({
+              name: item.productVariant.product.name,
+              quantity: item.quantity,
+              unitPriceCents: item.unitPriceCents,
+            })),
+            deliveryFeeCents: order.deliveryFeeCents,
+            discountCents: order.discountCents,
+            totalCents: order.totalCents,
+            deliveryAddress: order.deliveryFormattedAddress,
+            orderUrl: `${frontendUrl}/orders`,
+          }),
+        });
+      }
+    } catch (error) {
+      // El Order ya está commiteado en este punto — una falla acá (p.ej. un
+      // hiccup de DB al re-consultar OrderItem o al buscar el User) nunca
+      // debe propagarse: dejaría el webhook de Stripe respondiendo no-2xx
+      // para un pago ya exitoso, y el reintento de Stripe caería en
+      // isDuplicatePaymentError y retornaría temprano sin reintentar el
+      // email. Se loguea y se traga.
+      this.logger.error(
+        `Fallo al enviar confirmación de pedido ${order.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
     }
   }
 
