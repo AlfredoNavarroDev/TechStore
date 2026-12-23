@@ -12,6 +12,7 @@ import { Payment, PaymentStatus } from './entities/payment.entity';
 import { CartItem } from '../cart/entities/cart-item.entity';
 import { ProductEffectivePriceView } from '../products/entities/product-effective-price.view';
 import { RedisService } from '../cache/redis.service';
+import { RecommendationsService } from '../recommendations/recommendations.service';
 
 interface PgDriverError {
   code?: string;
@@ -29,6 +30,7 @@ export class PaymentsService {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly redis: RedisService,
+    private readonly recommendations: RecommendationsService,
   ) {}
 
   async confirmCheckoutSession(
@@ -128,6 +130,10 @@ export class PaymentsService {
       // catálogo cacheado por ProductsService debe reflejarlo ya, no esperar
       // el TTL (RedisService.getCatalogVersion).
       await this.redis.bumpCatalogVersion();
+      await this.recommendations.recordPurchase(
+        userId,
+        cartItems.map((item) => item.productVariantId),
+      );
     } catch (error) {
       await queryRunner.rollbackTransaction();
       if (this.isDuplicatePaymentError(error)) {

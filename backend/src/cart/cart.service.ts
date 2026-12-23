@@ -12,6 +12,8 @@ import {
   InsufficientStockException,
 } from '../common/exceptions/domain-exceptions';
 import { CouponsService } from '../coupons/coupons.service';
+import { RecommendationsService } from '../recommendations/recommendations.service';
+import { Product } from '../products/entities/product.entity';
 
 // Carrito de invitado en Redis (research.md §3, "alcance de Redis") — TTL de
 // sesión, no los 15 min de StockHold (eso es solo en checkout, autenticado).
@@ -58,6 +60,7 @@ export class CartService {
     private readonly effectiveStockRepository: Repository<ProductEffectiveStockView>,
     private readonly redis: RedisService,
     private readonly couponsService: CouponsService,
+    private readonly recommendations: RecommendationsService,
   ) {}
 
   async getOrCreateActiveCart(userId: string): Promise<Cart> {
@@ -109,6 +112,7 @@ export class CartService {
           }),
         );
       }
+      await this.recommendations.recordCartAdd(actor, productVariantId);
       return this.buildDbCartView(cart);
     }
 
@@ -126,6 +130,13 @@ export class CartService {
       items.push({ productVariantId, quantity });
     }
     await this.writeGuestCart(guestCartId, items);
+    // El actor original puede no traer guestCartId todavía (primer agregado de
+    // un invitado nuevo) — sin el id recién generado acá, RecommendationsService
+    // no puede derivar un actorKey y la señal se pierde en silencio.
+    await this.recommendations.recordCartAdd(
+      { ...actor, guestCartId },
+      productVariantId,
+    );
     return this.buildGuestCartView(guestCartId, items);
   }
 
@@ -384,6 +395,21 @@ export class CartService {
         };
       })
       .filter((view): view is CartItemView => view !== null);
+  }
+
+  async getSuggestions(actor: CartActor, limit = 8): Promise<Product[]> {
+    const cart = await this.getCart(actor);
+    if (cart.items.length === 0) return [];
+
+    const variants = await this.variantRepository.find({
+      where: { id: In(cart.items.map((item) => item.productVariantId)) },
+    });
+    const productIds = [...new Set(variants.map((v) => v.productId))];
+    return this.recommendations.getRelatedForProducts(
+      productIds,
+      productIds,
+      limit,
+    );
   }
 
   private guestCartKey(guestCartId: string): string {

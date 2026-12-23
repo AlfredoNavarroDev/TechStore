@@ -11,6 +11,7 @@ import {
   type CartView,
 } from "@/lib/cart-client";
 import CouponInput from "./components/coupon-input";
+import { CartSuggestions } from "./components/cart-suggestions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -165,6 +166,8 @@ export default function CartPage() {
           </Card>
         </>
       )}
+
+      {!isLoading && <CartSuggestions actor={actor} />}
     </div>
   );
 }

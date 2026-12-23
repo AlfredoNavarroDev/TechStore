@@ -17,6 +17,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { OrdersModule } from './orders/orders.module';
 import { CouponsModule } from './coupons/coupons.module';
 import { PromotionsModule } from './promotions/promotions.module';
+import { RecommendationsModule } from './recommendations/recommendations.module';
 
 /**
  * Módulo raíz. Agrupa configuración (env), acceso a datos (TypeORM/Postgres)
@@ -42,6 +43,7 @@ import { PromotionsModule } from './promotions/promotions.module';
     OrdersModule,
     CouponsModule,
     PromotionsModule,
+    RecommendationsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

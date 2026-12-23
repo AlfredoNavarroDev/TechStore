@@ -5,7 +5,11 @@ const STORAGE_KEY = "techstore_guest_cart_id";
 // entre requests del mismo visitante hasta que inicia sesión (merge, FR-007).
 export function getGuestCartId(): string | undefined {
   if (typeof window === "undefined") return undefined;
-  return window.localStorage.getItem(STORAGE_KEY) ?? undefined;
+  try {
+    return window.localStorage.getItem(STORAGE_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function setGuestCartId(id: string): void {

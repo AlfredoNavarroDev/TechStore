@@ -6,12 +6,16 @@ import { OrderItem } from '../orders/entities/order-item.entity';
 import { StripeService } from './stripe.service';
 import { PaymentsService } from './payments.service';
 import { PaymentsController } from './payments.controller';
+import { RecommendationsModule } from '../recommendations/recommendations.module';
 
 // Order/OrderItem se registran acá (no hay OrdersModule todavía, US3/T063) —
 // PaymentsService los usa por queryRunner.manager, pero TypeORM igual necesita
 // que algún forFeature() los declare para construir sus entity metadata.
 @Module({
-  imports: [TypeOrmModule.forFeature([Payment, Order, OrderItem])],
+  imports: [
+    TypeOrmModule.forFeature([Payment, Order, OrderItem]),
+    RecommendationsModule,
+  ],
   controllers: [PaymentsController],
   providers: [StripeService, PaymentsService],
   exports: [StripeService],

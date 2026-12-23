@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ForYouSection } from "../../components/for-you-section";
 
 // T060 — el Order se crea de forma asíncrona vía webhook Stripe
 // (checkout.session.completed), que puede tardar segundos más que el
@@ -9,6 +10,13 @@ import { Button } from "@/components/ui/button";
 // session_id de Stripe, y GET /orders/:id aún no existe (US3) — así que
 // esta página es un "gracias, estamos confirmando tu pago", no un detalle
 // de pedido. Ruta con query param en vez de /orders/[id]/confirmation.
+//
+// "Recomendado para ti" se reusa tal cual acá (en vez de "relacionados" con
+// los productos recién comprados, como sugería el spec original) porque esta
+// página no tiene forma de saber qué se compró — solo el session_id de
+// Stripe. El checkout exige login (FR-021), así que siempre hay un userId
+// para personalizar, y ese historial ya incluye la compra recién confirmada
+// (RecommendationsService.recordPurchase corrió en el webhook).
 export default async function OrderConfirmationPage({
   searchParams,
 }: {
@@ -34,6 +42,10 @@ export default async function OrderConfirmationPage({
           </Button>
         </CardContent>
       </Card>
+
+      <div className="mt-4 text-left">
+        <ForYouSection />
+      </div>
     </div>
   );
 }
