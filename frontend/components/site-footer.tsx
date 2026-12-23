@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CajitoMark } from "@/components/cajito";
 import { Separator } from "@/components/ui/separator";
 
 export function SiteFooter() {
@@ -6,7 +7,10 @@ export function SiteFooter() {
     <footer className="border-t border-border">
       <div className="mx-auto w-full max-w-7xl px-6 py-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <span className="text-sm font-semibold">TechStore</span>
+          <span className="flex items-center gap-2 text-sm font-semibold">
+            <CajitoMark className="h-5 w-5" />
+            TechStore
+          </span>
           <nav className="flex items-center gap-6">
             <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
               Catálogo
