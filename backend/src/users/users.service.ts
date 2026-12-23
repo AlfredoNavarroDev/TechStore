@@ -23,12 +23,14 @@ export class UsersService {
     email: string;
     name: string;
     passwordHash: string | null;
+    phone?: string | null;
     role?: Role;
   }): Promise<User> {
     const user = this.userRepository.create({
       email: data.email,
       name: data.name,
       passwordHash: data.passwordHash,
+      phone: data.phone ?? null,
       role: data.role ?? Role.USER,
     });
     return this.userRepository.save(user);

@@ -28,6 +28,12 @@ export class User {
   @Column({ type: 'varchar', length: 255 })
   name: string;
 
+  // Requerido en registro propio (RegisterDto) para que un repartidor pueda
+  // contactar al cliente al entregar; nullable porque usuarios creados por
+  // Google OAuth (AuthService.loginWithGoogleProfile) no lo tienen.
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  phone: string | null;
+
   @Column({ type: 'enum', enum: Role, enumName: 'role', default: Role.USER })
   role: Role;
 

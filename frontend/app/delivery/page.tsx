@@ -158,8 +158,17 @@ export default function DeliveryPage() {
                   </div>
 
                   <div className="mt-3 rounded-md bg-muted p-4 text-sm">
+                    <p className="font-medium text-foreground">{order.customerName}</p>
+                    {order.customerPhone && (
+                      <a
+                        href={`tel:${order.customerPhone}`}
+                        className="text-muted-foreground underline"
+                      >
+                        {order.customerPhone}
+                      </a>
+                    )}
                     {order.deliveryFormattedAddress && (
-                      <p className="text-muted-foreground">
+                      <p className="mt-2 text-muted-foreground">
                         Entregar en: {order.deliveryFormattedAddress}
                       </p>
                     )}

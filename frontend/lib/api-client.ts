@@ -484,6 +484,8 @@ export interface OrderItemView {
 export interface OrderView {
   id: string;
   userId: string;
+  customerName: string;
+  customerPhone: string | null;
   assignedDeliveryUserId: string | null;
   status: OrderStatus;
   fulfillmentType: FulfillmentType;
@@ -784,6 +786,7 @@ export interface RegisterInput {
   name: string;
   email: string;
   password: string;
+  phone: string;
 }
 
 export interface AuthTokens {

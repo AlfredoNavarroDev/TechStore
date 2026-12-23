@@ -1,5 +1,6 @@
 "use client";
 
+import { CajitoFigure } from "@/components/cajito";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -97,9 +98,10 @@ export default function CartPage() {
       {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
 
       {isEmpty ? (
-        <p data-testid="cart-empty" className="mt-10 text-sm text-muted-foreground">
-          Tu carrito está vacío.
-        </p>
+        <div data-testid="cart-empty" className="mt-10 text-center">
+          <CajitoFigure />
+          <p className="mt-4 text-sm text-muted-foreground">Tu carrito está vacío.</p>
+        </div>
       ) : (
         <ul className="mt-8 divide-y divide-border">
           {items.map((item) => (

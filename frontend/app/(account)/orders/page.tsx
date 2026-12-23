@@ -1,5 +1,6 @@
 "use client";
 
+import { CajitoFigure } from "@/components/cajito";
 import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -92,7 +93,8 @@ export default function OrdersPage() {
       {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
 
       {!error && isEmpty && (
-        <div data-testid="orders-empty" className="mt-10">
+        <div data-testid="orders-empty" className="mt-10 text-center">
+          <CajitoFigure />
           <p className="text-sm text-muted-foreground">
             Todavía no tienes pedidos.
           </p>

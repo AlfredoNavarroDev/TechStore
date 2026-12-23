@@ -203,6 +203,7 @@ describe('Checkout (e2e)', () => {
         email: uniqueEmail(),
         password: 'Str0ngPass!',
         name: 'Test User',
+        phone: '+51999999999',
       })
       .expect(201);
     return (res.body as TokenPairBody).accessToken;
@@ -288,7 +289,7 @@ describe('Checkout (e2e)', () => {
     const email = uniqueEmail();
     const registerRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, password: 'Str0ngPass!', name: 'Test User' })
+      .send({ email, password: 'Str0ngPass!', name: 'Test User', phone: '+51999999999' })
       .expect(201);
     const accessToken = (registerRes.body as TokenPairBody).accessToken;
     const userRows = await dataSource.query<{ id: string }[]>(
@@ -361,7 +362,7 @@ describe('Checkout (e2e)', () => {
     const email = uniqueEmail();
     const registerRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, password: 'Str0ngPass!', name: 'Test User' })
+      .send({ email, password: 'Str0ngPass!', name: 'Test User', phone: '+51999999999' })
       .expect(201);
     const accessToken = (registerRes.body as TokenPairBody).accessToken;
     const userRows = await dataSource.query<{ id: string }[]>(
@@ -418,7 +419,7 @@ describe('Checkout (e2e)', () => {
     const buyerEmail = uniqueEmail();
     const buyerRegisterRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email: buyerEmail, password: 'Str0ngPass!', name: 'Test User' })
+      .send({ email: buyerEmail, password: 'Str0ngPass!', name: 'Test User', phone: '+51999999999' })
       .expect(201);
     const buyerToken = (buyerRegisterRes.body as TokenPairBody).accessToken;
     const buyerRows = await dataSource.query<{ id: string }[]>(
@@ -543,6 +544,7 @@ describe('Checkout con Stripe caído (e2e)', () => {
         email: uniqueEmail(),
         password: 'Str0ngPass!',
         name: 'Test User',
+        phone: '+51999999999',
       })
       .expect(201);
     const accessToken = (registerRes.body as TokenPairBody).accessToken;

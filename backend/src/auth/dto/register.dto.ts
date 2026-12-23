@@ -9,4 +9,9 @@ export class RegisterDto {
 
   @IsNotEmpty()
   name: string;
+
+  // Requerido: el repartidor lo necesita para contactar al cliente al
+  // entregar (OrdersService.toView lo expone como customerPhone).
+  @IsNotEmpty({ message: 'El teléfono es obligatorio.' })
+  phone: string;
 }

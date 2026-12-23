@@ -32,6 +32,8 @@ export interface OrderItemView {
 export interface OrderView {
   id: string;
   userId: string;
+  customerName: string;
+  customerPhone: string | null;
   assignedDeliveryUserId: string | null;
   status: Order['status'];
   fulfillmentType: Order['fulfillmentType'];
@@ -84,7 +86,7 @@ export class OrdersService {
   async findAllForActor(actor: OrderActor): Promise<OrderView[]> {
     const orders = await this.orderRepository.find({
       where: this.scopeFilter(actor),
-      relations: { pickupLocation: true },
+      relations: { pickupLocation: true, user: true },
       order: { createdAt: 'DESC' },
     });
     if (orders.length === 0) return [];
@@ -108,7 +110,7 @@ export class OrdersService {
   async findOneForActor(id: string, actor: OrderActor): Promise<OrderView> {
     const order = await this.orderRepository.findOne({
       where: { id },
-      relations: { pickupLocation: true },
+      relations: { pickupLocation: true, user: true },
     });
     if (!order) {
       throw new NotFoundException('Pedido no encontrado.');
@@ -131,7 +133,7 @@ export class OrdersService {
   async assignDelivery(id: string, dto: AssignOrderDto): Promise<OrderView> {
     const order = await this.orderRepository.findOne({
       where: { id },
-      relations: { pickupLocation: true },
+      relations: { pickupLocation: true, user: true },
     });
     if (!order) {
       throw new NotFoundException('Pedido no encontrado.');
@@ -171,7 +173,7 @@ export class OrdersService {
   ): Promise<OrderView> {
     const order = await this.orderRepository.findOne({
       where: { id },
-      relations: { pickupLocation: true },
+      relations: { pickupLocation: true, user: true },
     });
     if (!order) {
       throw new NotFoundException('Pedido no encontrado.');
@@ -229,6 +231,11 @@ export class OrdersService {
     return {
       id: order.id,
       userId: order.userId,
+      // Gap US5: el repartidor solo tenía userId crudo, sin forma de
+      // contactar al cliente al entregar — mismo payload para todos los
+      // roles (ver scopeFilter/canAccess, filtran filas no campos).
+      customerName: order.user?.name ?? '',
+      customerPhone: order.user?.phone ?? null,
       assignedDeliveryUserId: order.assignedDeliveryUserId,
       status: order.status,
       fulfillmentType: order.fulfillmentType,

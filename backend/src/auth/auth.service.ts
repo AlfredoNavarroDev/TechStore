@@ -50,6 +50,7 @@ export class AuthService {
     email: string;
     password: string;
     name: string;
+    phone: string;
   }): Promise<TokenPair> {
     const existing = await this.usersService.findByEmail(input.email);
     if (existing) {
@@ -61,6 +62,7 @@ export class AuthService {
       email: input.email,
       name: input.name,
       passwordHash,
+      phone: input.phone,
       role: Role.USER,
     });
     return this.issueTokenPair(user);

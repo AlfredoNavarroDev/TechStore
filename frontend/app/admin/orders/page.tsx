@@ -205,6 +205,7 @@ export default function AdminOrdersPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Pedido</TableHead>
+                <TableHead>Cliente</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead>Tipo</TableHead>
                 <TableHead>Total</TableHead>
@@ -225,6 +226,12 @@ export default function AdminOrdersPage() {
                   <TableRow key={order.id} data-testid="order-row">
                     <TableCell className="align-top font-mono text-xs text-muted-foreground">
                       {order.id.slice(0, 8)}
+                    </TableCell>
+                    <TableCell className="align-top">
+                      <p className="text-foreground">{order.customerName}</p>
+                      {order.customerPhone && (
+                        <p className="text-xs text-muted-foreground">{order.customerPhone}</p>
+                      )}
                     </TableCell>
                     <TableCell className="align-top">
                       <Badge {...getOrderStatusBadgeProps(order.status)}>

@@ -6,8 +6,8 @@ import {
   NestInterceptor,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { Observable, tap } from 'rxjs';
-import { AuditService } from './audit.service';
+import { Observable, concatMap, from } from 'rxjs';
+import { AuditService, RecordAuditInput } from './audit.service';
 import { AUDITED_KEY } from './audited.decorator';
 import { AuditEntityType, AuditOperation } from './entities/audit-log.entity';
 import { AuthenticatedRequest } from '../common/types/jwt-payload.interface';
@@ -26,6 +26,15 @@ const METHOD_TO_OPERATION: Record<string, AuditOperation> = {
   PUT: AuditOperation.UPDATE,
   DELETE: AuditOperation.DELETE,
 };
+
+// Backoff entre reintentos de un write que falló por agotamiento transitorio
+// del pool de conexiones (Neon) — un solo reintento inmediato no le daba
+// tiempo al pool a liberar conexiones. 3 reintentos espaciados sí.
+const RETRY_DELAYS_MS = [200, 600, 1500];
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 /**
  * Corre DESPUÉS de que el handler confirma éxito (evita loguear intentos
@@ -55,34 +64,58 @@ export class AuditInterceptor implements NestInterceptor {
     const operation =
       METHOD_TO_OPERATION[request.method] ?? AuditOperation.UPDATE;
 
+    // concatMap (no tap): el audit, con sus reintentos, se espera ANTES de
+    // devolver la respuesta — si fuera fire-and-forget, un afterAll/shutdown
+    // que cierra el pool justo después de responder puede matar el write a
+    // mitad de reintento (visto en e2e: el log de "entrada perdida" salía
+    // DESPUÉS de que jest ya había reportado los tests en verde).
     return next.handle().pipe(
-      tap((result) => {
-        const body = result as EntityWithId | undefined;
-        const entityId = body?.id ?? (request.params?.id as string | undefined);
-        if (!entityId || !request.user?.sub) {
+      concatMap((result) =>
+        from(
+          (async () => {
+            const body = result as EntityWithId | undefined;
+            const entityId =
+              body?.id ?? (request.params?.id as string | undefined);
+            if (entityId && request.user?.sub) {
+              await this.recordWithRetry(
+                {
+                  actorUserId: request.user.sub,
+                  entityType,
+                  entityId,
+                  operation,
+                  metadata: request.auditMetadata ?? null,
+                },
+                entityType,
+                entityId,
+              );
+            }
+            return result;
+          })(),
+        ),
+      ),
+    );
+  }
+
+  private async recordWithRetry(
+    input: RecordAuditInput,
+    entityType: AuditEntityType,
+    entityId: string,
+  ): Promise<void> {
+    for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt += 1) {
+      try {
+        await this.auditService.record(input);
+        return;
+      } catch (error) {
+        const isLastAttempt = attempt === RETRY_DELAYS_MS.length;
+        if (isLastAttempt) {
+          this.logger.error(
+            `Fallo al registrar audit log tras ${attempt + 1} intentos (${entityType}:${entityId}) — entrada perdida`,
+            error instanceof Error ? error.stack : String(error),
+          );
           return;
         }
-        const input = {
-          actorUserId: request.user.sub,
-          entityType,
-          entityId,
-          operation,
-          metadata: request.auditMetadata ?? null,
-        };
-        this.auditService.record(input).catch(() => {
-          // Un solo reintento: la falla observada en la práctica es agotamiento
-          // transitorio del pool de conexiones (Neon), no un bug de datos —
-          // reintentar una vez evita perder el registro por eso.
-          this.auditService.record(input).catch((retryError: unknown) => {
-            this.logger.error(
-              `Fallo al registrar audit log tras reintento (${entityType}:${entityId}) — entrada perdida`,
-              retryError instanceof Error
-                ? retryError.stack
-                : String(retryError),
-            );
-          });
-        });
-      }),
-    );
+        await sleep(RETRY_DELAYS_MS[attempt]);
+      }
+    }
   }
 }
