@@ -59,6 +59,11 @@ export const envSchema: z.ZodType<Record<string, unknown>> = z.object({
 
   // CORS
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
+
+  // Resend (email transaccional)
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default('TechStore <onboarding@resend.dev>'),
+  FRONTEND_URL: z.string().url().default('http://localhost:3000'),
 });
 
 export type EnvConfig = z.infer<typeof envSchema>;
