@@ -69,4 +69,28 @@ describe('EmailService', () => {
 
     expect(mockSend).not.toHaveBeenCalled();
   });
+
+  it('logs Resend API-level errors (domain not verified, etc)', async () => {
+    mockSend.mockResolvedValue({
+      data: null,
+      error: { message: 'domain not verified' },
+    });
+    const config = buildConfig({
+      NODE_ENV: 'development',
+      RESEND_API_KEY: 're_test',
+      EMAIL_FROM: 'TechStore <onboarding@resend.dev>',
+    });
+    const service = new EmailService(config);
+    const errorSpy = jest.spyOn(service['logger'], 'error');
+
+    await expect(
+      service.send({ to: 'a@b.com', subject: 's', html: '<p>x</p>' }),
+    ).resolves.toBeUndefined();
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringContaining('Fallo al enviar email'),
+      'domain not verified',
+    );
+    errorSpy.mockRestore();
+  });
 });

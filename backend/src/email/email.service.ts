@@ -20,9 +20,7 @@ export class EmailService {
 
   constructor(private readonly config: ConfigService) {
     this.isTestEnv = this.config.get<string>('NODE_ENV') === 'test';
-    this.from =
-      this.config.get<string>('EMAIL_FROM') ??
-      'TechStore <onboarding@resend.dev>';
+    this.from = this.config.get<string>('EMAIL_FROM')!;
     this.resend = new Resend(
       this.config.get<string>('RESEND_API_KEY') ?? 're_not_configured',
     );
@@ -34,12 +32,18 @@ export class EmailService {
       return;
     }
     try {
-      await this.resend.emails.send({
+      const result = await this.resend.emails.send({
         from: this.from,
         to: input.to,
         subject: input.subject,
         html: input.html,
       });
+      if (result.error) {
+        this.logger.error(
+          `Fallo al enviar email a ${input.to} (${input.subject})`,
+          result.error.message,
+        );
+      }
     } catch (error) {
       this.logger.error(
         `Fallo al enviar email a ${input.to} (${input.subject})`,
