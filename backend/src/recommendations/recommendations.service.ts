@@ -246,6 +246,35 @@ export class RecommendationsService {
     }
   }
 
+  // Relleno de Postgres cuando popular:global no alcanza para completar
+  // `limit` (catálogo recién desplegado sin compras todavía, o Redis caído) —
+  // mismo criterio de fail-open que candidatesByCategoryOrBrand: la sección
+  // nunca debe desaparecer por falta de señal, en vez de devolver menos de lo
+  // que el catálogo podría ofrecer.
+  private async recentCatalogProductIds(
+    excludeIds: string[],
+    limit: number,
+  ): Promise<string[]> {
+    if (limit <= 0) return [];
+    try {
+      const qb = this.productRepository
+        .createQueryBuilder('product')
+        .select('product.id', 'id')
+        .orderBy('product.createdAt', 'DESC')
+        .take(limit);
+      if (excludeIds.length > 0) {
+        qb.andWhere('product.id NOT IN (:...excludeIds)', { excludeIds });
+      }
+      const rows = await qb.getRawMany<{ id: string }>();
+      return rows.map((r) => r.id);
+    } catch (err) {
+      this.logger.warn(
+        `No se pudo leer el relleno de catálogo para for-you: ${(err as Error).message}`,
+      );
+      return [];
+    }
+  }
+
   private async rankByPopularity(
     ids: string[],
     limit: number,
@@ -290,7 +319,15 @@ export class RecommendationsService {
     }
 
     if (recentIds.length === 0) {
-      return this.products.findByIds(await this.popularProductIds(limit));
+      const popularIds = await this.popularProductIds(limit);
+      if (popularIds.length < limit) {
+        const filler = await this.recentCatalogProductIds(
+          popularIds,
+          limit - popularIds.length,
+        );
+        return this.products.findByIds([...popularIds, ...filler]);
+      }
+      return this.products.findByIds(popularIds);
     }
 
     const { categoryIds, brands } =

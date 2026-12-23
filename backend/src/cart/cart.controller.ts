@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
@@ -18,6 +19,8 @@ import { Public } from '../common/decorators/public.decorator';
 import { OptionalJwtAuthGuard } from '../common/guards/optional-jwt-auth.guard';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { JwtPayload } from '../common/types/jwt-payload.interface';
+import { LimitQueryDto } from '../recommendations/recommendations.controller';
+import { Product } from '../products/entities/product.entity';
 
 const GUEST_CART_HEADER = 'x-guest-cart-id';
 
@@ -42,8 +45,12 @@ export class CartController {
   getSuggestions(
     @CurrentUser() user: JwtPayload | undefined,
     @Headers(GUEST_CART_HEADER) guestCartId: string | undefined,
-  ) {
-    return this.cartService.getSuggestions(this.toActor(user, guestCartId));
+    @Query() query: LimitQueryDto,
+  ): Promise<Product[]> {
+    return this.cartService.getSuggestions(
+      this.toActor(user, guestCartId),
+      query.limit ?? 8,
+    );
   }
 
   @Post('items')

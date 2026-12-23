@@ -21,7 +21,7 @@ import { Product } from '../products/entities/product.entity';
 
 const GUEST_CART_HEADER = 'x-guest-cart-id';
 
-class LimitQueryDto {
+export class LimitQueryDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()

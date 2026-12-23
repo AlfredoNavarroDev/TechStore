@@ -130,7 +130,13 @@ export class CartService {
       items.push({ productVariantId, quantity });
     }
     await this.writeGuestCart(guestCartId, items);
-    await this.recommendations.recordCartAdd(actor, productVariantId);
+    // El actor original puede no traer guestCartId todavía (primer agregado de
+    // un invitado nuevo) — sin el id recién generado acá, RecommendationsService
+    // no puede derivar un actorKey y la señal se pierde en silencio.
+    await this.recommendations.recordCartAdd(
+      { ...actor, guestCartId },
+      productVariantId,
+    );
     return this.buildGuestCartView(guestCartId, items);
   }
 
@@ -399,7 +405,11 @@ export class CartService {
       where: { id: In(cart.items.map((item) => item.productVariantId)) },
     });
     const productIds = [...new Set(variants.map((v) => v.productId))];
-    return this.recommendations.getRelatedForProducts(productIds, productIds, limit);
+    return this.recommendations.getRelatedForProducts(
+      productIds,
+      productIds,
+      limit,
+    );
   }
 
   private guestCartKey(guestCartId: string): string {
