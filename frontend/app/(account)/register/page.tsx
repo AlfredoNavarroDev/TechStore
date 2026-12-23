@@ -26,6 +26,7 @@ function RegisterForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -34,7 +35,7 @@ function RegisterForm() {
     setError(null);
     setIsSubmitting(true);
     try {
-      await register({ name, email, password });
+      await register({ name, email, password, phone });
 
       const result = await signIn("credentials", {
         email,
@@ -89,6 +90,22 @@ function RegisterForm() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="phone">Teléfono</Label>
+              <Input
+                id="phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                Lo usará el repartidor para contactarte en la entrega.
+              </p>
             </div>
 
             <div className="space-y-2">

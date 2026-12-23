@@ -58,7 +58,7 @@ describe('Auth refresh rotation (e2e)', () => {
     const email = uniqueEmail();
     const registerRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, password: 'Str0ngPass!', name: 'Test User' })
+      .send({ email, password: 'Str0ngPass!', name: 'Test User', phone: '+51999999999' })
       .expect(201);
 
     const { refreshToken: firstRefreshToken } =
@@ -79,7 +79,7 @@ describe('Auth refresh rotation (e2e)', () => {
     const email = uniqueEmail();
     const registerRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, password: 'Str0ngPass!', name: 'Test User' })
+      .send({ email, password: 'Str0ngPass!', name: 'Test User', phone: '+51999999999' })
       .expect(201);
 
     const { refreshToken: originalRefreshToken } =
