@@ -5,8 +5,13 @@ export interface WelcomeData {
   catalogUrl: string;
 }
 
-export function welcomeEmail(data: WelcomeData): { subject: string; html: string } {
-  const firstName = escapeHtml(data.customerName.split(' ')[0] || data.customerName);
+export function welcomeEmail(data: WelcomeData): {
+  subject: string;
+  html: string;
+} {
+  const firstName = escapeHtml(
+    data.customerName.split(' ')[0] || data.customerName,
+  );
   const bodyRows = `
     <tr>
       <td style="padding:40px 40px 0;font-size:21px;font-weight:600;color:#09090B;letter-spacing:-0.2px;">Bienvenido a TechStore, ${firstName}</td>

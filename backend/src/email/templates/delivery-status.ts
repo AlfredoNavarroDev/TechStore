@@ -39,9 +39,10 @@ const COPY: Record<DeliveryStatusVariant, VariantCopy> = {
   },
 };
 
-export function deliveryStatusEmail(
-  data: DeliveryStatusData,
-): { subject: string; html: string } {
+export function deliveryStatusEmail(data: DeliveryStatusData): {
+  subject: string;
+  html: string;
+} {
   const copy = COPY[data.variant];
   const code = formatOrderCode(data.orderId);
 

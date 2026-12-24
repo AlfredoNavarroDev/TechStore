@@ -19,7 +19,10 @@ export class UsersService {
     return this.userRepository.findOne({ where: { id } });
   }
 
-  async updatePasswordHash(userId: string, passwordHash: string): Promise<void> {
+  async updatePasswordHash(
+    userId: string,
+    passwordHash: string,
+  ): Promise<void> {
     await this.userRepository.update(userId, { passwordHash });
   }
 

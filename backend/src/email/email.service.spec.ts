@@ -70,6 +70,39 @@ describe('EmailService', () => {
     expect(mockSend).not.toHaveBeenCalled();
   });
 
+  it('does not throw when RESEND_API_KEY is an empty string (ships that way in .env.example), and send() no-ops', async () => {
+    const config = buildConfig({
+      NODE_ENV: 'development',
+      RESEND_API_KEY: '',
+      EMAIL_FROM: 'TechStore <onboarding@resend.dev>',
+    });
+
+    let service: EmailService;
+    expect(() => {
+      service = new EmailService(config);
+    }).not.toThrow();
+
+    await service!.send({ to: 'a@b.com', subject: 's', html: '<p>x</p>' });
+
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it('does not throw when RESEND_API_KEY is missing entirely, and send() no-ops', async () => {
+    const config = buildConfig({
+      NODE_ENV: 'development',
+      EMAIL_FROM: 'TechStore <onboarding@resend.dev>',
+    });
+
+    let service: EmailService;
+    expect(() => {
+      service = new EmailService(config);
+    }).not.toThrow();
+
+    await service!.send({ to: 'a@b.com', subject: 's', html: '<p>x</p>' });
+
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
   it('logs Resend API-level errors (domain not verified, etc)', async () => {
     mockSend.mockResolvedValue({
       data: null,

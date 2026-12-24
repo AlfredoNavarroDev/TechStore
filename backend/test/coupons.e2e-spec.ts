@@ -86,7 +86,12 @@ describe('Coupons (e2e)', () => {
     const email = uniqueEmail();
     const res = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, password: PASSWORD, name: 'Test User', phone: '+51999999999' })
+      .send({
+        email,
+        password: PASSWORD,
+        name: 'Test User',
+        phone: '+51999999999',
+      })
       .expect(201);
     const { accessToken } = res.body as TokenPairBody;
     const rows = await dataSource.query<{ id: string }[]>(

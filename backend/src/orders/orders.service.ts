@@ -210,9 +210,10 @@ export class OrdersService {
     ) {
       const customer = order.user;
       if (customer) {
-        const frontendUrl =
-          this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
-        await this.emailService.send({
+        const frontendUrl = this.config.get<string>('FRONTEND_URL')!;
+        // Fire-and-forget: EmailService.send() nunca rechaza, await acá solo
+        // agregaría latencia al endpoint sin ningún beneficio de seguridad.
+        void this.emailService.send({
           to: customer.email,
           ...deliveryStatusEmail({
             orderId: order.id,

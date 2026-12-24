@@ -25,6 +25,27 @@ describe('email templates', () => {
     expect(html).toContain('https://techstore.test/orders');
   });
 
+  it('orderConfirmationEmail renders Subtotal, Envío and Descuento rows so the numbers visibly add up', () => {
+    const { html } = orderConfirmationEmail({
+      customerName: 'Carlos Mendoza',
+      orderId: 'a1b2c3d4-0000-0000-0000-000000000000',
+      items: [{ name: 'Mouse Pro', quantity: 2, unitPriceCents: 12900 }],
+      deliveryFeeCents: 1500,
+      discountCents: 500,
+      totalCents: 26800, // 258.00 subtotal + 15.00 envío - 5.00 descuento
+      deliveryAddress: 'Av. Larco 1045, Miraflores',
+      orderUrl: 'https://techstore.test/orders',
+    });
+
+    expect(html).toContain('Subtotal');
+    expect(html).toContain('S/ 258.00'); // subtotal (12900 * 2 / 100)
+    expect(html).toContain('Envío');
+    expect(html).toContain('S/ 15.00'); // deliveryFeeCents
+    expect(html).toContain('Descuento');
+    expect(html).toContain('-S/ 5.00'); // discountCents, shown as a deduction
+    expect(html).toContain('S/ 268.00'); // total: 258 + 15 - 5 = 268, visibly consistent
+  });
+
   it('orderConfirmationEmail escapes HTML in customer-controlled fields', () => {
     const { html } = orderConfirmationEmail({
       customerName: '<script>alert(1)</script>',
@@ -69,7 +90,9 @@ describe('email templates', () => {
     });
 
     expect(subject).toContain('Restablece');
-    expect(html).toContain('https://techstore.test/reset-password?token=raw-token');
+    expect(html).toContain(
+      'https://techstore.test/reset-password?token=raw-token',
+    );
     expect(html).toContain('30 minutos');
   });
 

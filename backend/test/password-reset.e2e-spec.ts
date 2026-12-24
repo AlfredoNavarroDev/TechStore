@@ -1,10 +1,14 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe, VersioningType } from '@nestjs/common';
+import {
+  INestApplication,
+  ValidationPipe,
+  VersioningType,
+} from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from './../src/app.module';
 import { GlobalExceptionFilter } from '../src/common/filters/global-exception.filter';
-import { EmailService } from '../src/email/email.service';
+import { EmailService, SendEmailInput } from '../src/email/email.service';
 
 interface TokenPairBody {
   accessToken: string;
@@ -34,7 +38,11 @@ describe('Password reset (e2e)', () => {
     app.setGlobalPrefix('api', { exclude: ['health'] });
     app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
     app.useGlobalPipes(
-      new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
     );
     app.useGlobalFilters(new GlobalExceptionFilter());
     await app.init();
@@ -45,8 +53,9 @@ describe('Password reset (e2e)', () => {
   });
 
   function extractResetUrl(): string {
-    const call = fakeEmailService.send.mock.calls.at(-1);
-    const html = (call?.[0] as { html: string }).html;
+    const calls = fakeEmailService.send.mock.calls as [SendEmailInput][];
+    const call = calls.at(-1);
+    const html = call?.[0].html ?? '';
     const match = html.match(/href="([^"]+reset-password\?token=[^"]+)"/);
     if (!match) throw new Error('No se encontró el link de reset en el email.');
     return match[1];
@@ -65,7 +74,12 @@ describe('Password reset (e2e)', () => {
     const email = uniqueEmail();
     const registerRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, password: PASSWORD, name: 'Reset Flow', phone: '+51999999999' })
+      .send({
+        email,
+        password: PASSWORD,
+        name: 'Reset Flow',
+        phone: '+51999999999',
+      })
       .expect(201);
     const { refreshToken: oldRefreshToken } = registerRes.body as TokenPairBody;
 
@@ -100,11 +114,23 @@ describe('Password reset (e2e)', () => {
       .expect(401);
   });
 
+  it('reset-password rejects a non-string token with 400, not 500', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/auth/reset-password')
+      .send({ token: 123, newPassword: 'whatever1' })
+      .expect(400);
+  });
+
   it('reset-password rejects an already-used token', async () => {
     const email = uniqueEmail();
     await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, password: PASSWORD, name: 'Reset Reuse', phone: '+51999999999' })
+      .send({
+        email,
+        password: PASSWORD,
+        name: 'Reset Reuse',
+        phone: '+51999999999',
+      })
       .expect(201);
 
     fakeEmailService.send.mockClear();

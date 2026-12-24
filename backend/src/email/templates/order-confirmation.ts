@@ -1,4 +1,10 @@
-import { emailShell, ctaButton, formatOrderCode, formatPEN, escapeHtml } from './shared';
+import {
+  emailShell,
+  ctaButton,
+  formatOrderCode,
+  formatPEN,
+  escapeHtml,
+} from './shared';
 
 export interface OrderConfirmationItem {
   name: string;
@@ -17,10 +23,13 @@ export interface OrderConfirmationData {
   orderUrl: string;
 }
 
-export function orderConfirmationEmail(
-  data: OrderConfirmationData,
-): { subject: string; html: string } {
-  const firstName = escapeHtml(data.customerName.split(' ')[0] || data.customerName);
+export function orderConfirmationEmail(data: OrderConfirmationData): {
+  subject: string;
+  html: string;
+} {
+  const firstName = escapeHtml(
+    data.customerName.split(' ')[0] || data.customerName,
+  );
   const code = formatOrderCode(data.orderId);
 
   const itemRows = data.items
@@ -32,6 +41,35 @@ export function orderConfirmationEmail(
       </tr>`,
     )
     .join('');
+
+  const subtotalCents = data.items.reduce(
+    (sum, item) => sum + item.unitPriceCents * item.quantity,
+    0,
+  );
+
+  const subtotalRow = `
+      <tr>
+        <td style="padding:14px 20px 4px;font-size:13px;color:#52525B;">Subtotal</td>
+        <td style="padding:14px 20px 4px;text-align:right;font-family:'Geist Mono',monospace;font-size:13px;color:#52525B;">${formatPEN(subtotalCents)}</td>
+      </tr>`;
+
+  const deliveryFeeRow =
+    data.deliveryFeeCents !== 0
+      ? `
+      <tr>
+        <td style="padding:4px 20px 4px;font-size:13px;color:#52525B;">Envío</td>
+        <td style="padding:4px 20px 4px;text-align:right;font-family:'Geist Mono',monospace;font-size:13px;color:#52525B;">${formatPEN(data.deliveryFeeCents)}</td>
+      </tr>`
+      : '';
+
+  const discountRow =
+    data.discountCents !== 0
+      ? `
+      <tr>
+        <td style="padding:4px 20px 4px;font-size:13px;color:#52525B;">Descuento</td>
+        <td style="padding:4px 20px 4px;text-align:right;font-family:'Geist Mono',monospace;font-size:13px;color:#52525B;">-${formatPEN(data.discountCents)}</td>
+      </tr>`
+      : '';
 
   const addressRow = data.deliveryAddress
     ? `<tr><td style="padding:20px 40px 0;font-size:12px;color:#71717A;">Entrega en ${escapeHtml(data.deliveryAddress)}</td></tr>`
@@ -59,6 +97,9 @@ export function orderConfirmationEmail(
           <tr><td colspan="2" style="border-top:1px solid #E4E4E7;"></td></tr>
           ${itemRows}
           <tr><td colspan="2" style="border-top:1px solid #E4E4E7;"></td></tr>
+          ${subtotalRow}
+          ${deliveryFeeRow}
+          ${discountRow}
           <tr>
             <td style="padding:14px 20px 16px;font-size:14px;font-weight:600;color:#09090B;">Total</td>
             <td style="padding:14px 20px 16px;text-align:right;font-family:'Geist Mono',monospace;font-size:15px;font-weight:700;color:#4F46E5;">${formatPEN(data.totalCents)}</td>

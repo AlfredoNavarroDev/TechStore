@@ -4,9 +4,10 @@ export interface PasswordResetData {
   resetUrl: string;
 }
 
-export function passwordResetEmail(
-  data: PasswordResetData,
-): { subject: string; html: string } {
+export function passwordResetEmail(data: PasswordResetData): {
+  subject: string;
+  html: string;
+} {
   const bodyRows = `
     <tr>
       <td style="padding:40px 40px 0;font-size:21px;font-weight:600;color:#09090B;letter-spacing:-0.2px;">Restablece tu contraseña</td>

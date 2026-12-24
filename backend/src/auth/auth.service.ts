@@ -73,7 +73,7 @@ export class AuthService {
       phone: input.phone,
       role: Role.USER,
     });
-    await this.sendWelcomeEmail(user);
+    this.sendWelcomeEmail(user);
     return this.issueTokenPair(user);
   }
 
@@ -114,7 +114,7 @@ export class AuthService {
         passwordHash: null,
         role: Role.USER,
       });
-      await this.sendWelcomeEmail(user);
+      this.sendWelcomeEmail(user);
     }
     return this.issueTokenPair(user);
   }
@@ -182,10 +182,15 @@ export class AuthService {
       }),
     );
 
-    const frontendUrl =
-      this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
+    const frontendUrl = this.config.get<string>('FRONTEND_URL')!;
     const resetUrl = `${frontendUrl}/reset-password?token=${rawToken}`;
-    await this.emailService.send({
+    // No se espera el envío: EmailService.send() nunca rechaza (ver su
+    // comentario de clase), así que await acá solo agrega latencia — y en
+    // este endpoint específico esa latencia es un timing oracle: permitiría
+    // distinguir "el email existe" (espera el round-trip HTTPS a Resend) de
+    // "no existe" (responde tras un solo SELECT) aunque el body/status sean
+    // idénticos, rompiendo la propiedad de no-enumeración de este endpoint.
+    void this.emailService.send({
       to: user.email,
       ...passwordResetEmail({ resetUrl }),
     });
@@ -200,8 +205,11 @@ export class AuthService {
       throw new UnauthorizedException('Enlace inválido o expirado.');
     }
 
-    const passwordHash = await this.hashPassword(newPassword);
-    await this.usersService.updatePasswordHash(record.userId, passwordHash);
+    // Orden deliberado: consumir el token y revocar sesiones ANTES de escribir
+    // el nuevo hash. Si el último paso (updatePasswordHash) falla, el token ya
+    // quedó inutilizado y las sesiones viejas ya quedaron revocadas — molesto
+    // (el usuario debe pedir otro reset) pero nunca inseguro. Si fallara un
+    // paso anterior, nada se habría modificado todavía.
     await this.passwordResetTokenRepository.update(record.id, {
       usedAt: new Date(),
     });
@@ -211,14 +219,20 @@ export class AuthService {
       { userId: record.userId, revokedAt: IsNull() },
       { revokedAt: new Date() },
     );
+
+    const passwordHash = await this.hashPassword(newPassword);
+    await this.usersService.updatePasswordHash(record.userId, passwordHash);
   }
 
-  private async sendWelcomeEmail(user: User): Promise<void> {
-    const frontendUrl =
-      this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
-    await this.emailService.send({
+  private sendWelcomeEmail(user: User): void {
+    const frontendUrl = this.config.get<string>('FRONTEND_URL')!;
+    // Fire-and-forget, igual que en forgotPassword — send() nunca rechaza.
+    void this.emailService.send({
       to: user.email,
-      ...welcomeEmail({ customerName: user.name, catalogUrl: `${frontendUrl}/` }),
+      ...welcomeEmail({
+        customerName: user.name,
+        catalogUrl: `${frontendUrl}/`,
+      }),
     });
   }
 

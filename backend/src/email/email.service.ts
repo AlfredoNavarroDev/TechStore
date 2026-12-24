@@ -17,18 +17,23 @@ export class EmailService {
   private readonly resend: Resend;
   private readonly from: string;
   private readonly isTestEnv: boolean;
+  private readonly enabled: boolean;
 
   constructor(private readonly config: ConfigService) {
     this.isTestEnv = this.config.get<string>('NODE_ENV') === 'test';
-    this.from = this.config.get<string>('EMAIL_FROM')!;
-    this.resend = new Resend(
-      this.config.get<string>('RESEND_API_KEY') ?? 're_not_configured',
-    );
+    const apiKey = this.config.get<string>('RESEND_API_KEY')?.trim();
+    this.from =
+      this.config.get<string>('EMAIL_FROM')?.trim() ||
+      'TechStore <onboarding@resend.dev>';
+    this.enabled = !this.isTestEnv && !!apiKey;
+    this.resend = new Resend(apiKey || 're_not_configured');
   }
 
   async send(input: SendEmailInput): Promise<void> {
-    if (this.isTestEnv) {
-      this.logger.debug(`[test] Email suprimido: ${input.subject} -> ${input.to}`);
+    if (!this.enabled) {
+      this.logger.debug(
+        `[disabled] Email suprimido: ${input.subject} -> ${input.to}`,
+      );
       return;
     }
     try {

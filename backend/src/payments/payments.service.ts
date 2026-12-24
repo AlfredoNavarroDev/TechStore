@@ -171,8 +171,7 @@ export class PaymentsService {
             where: { orderId: order.id },
             relations: { productVariant: { product: true } },
           });
-        const frontendUrl =
-          this.config.get<string>('FRONTEND_URL') ?? 'http://localhost:3000';
+        const frontendUrl = this.config.get<string>('FRONTEND_URL')!;
         await this.emailService.send({
           to: user.email,
           ...orderConfirmationEmail({
