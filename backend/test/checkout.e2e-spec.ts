@@ -14,6 +14,7 @@ import { GlobalExceptionFilter } from '../src/common/filters/global-exception.fi
 import { StripeService } from '../src/payments/stripe.service';
 import { PaymentsService } from '../src/payments/payments.service';
 import { RedisService } from '../src/cache/redis.service';
+import { EmailService, SendEmailInput } from '../src/email/email.service';
 
 interface TokenPairBody {
   accessToken: string;
@@ -78,6 +79,7 @@ describe('Checkout (e2e)', () => {
   let dataSource: DataSource;
   let paymentsService: PaymentsService;
   let redis: RedisService;
+  const fakeEmailService = { send: jest.fn().mockResolvedValue(undefined) };
 
   // Fixture propio de este archivo (Task 4 del fix wave): LAPTOP_PRODUCT_ID y
   // AMPLE_STOCK_VARIANT_ID (mouse) comparten brand 'TechBrand' (ver
@@ -96,7 +98,10 @@ describe('Checkout (e2e)', () => {
   beforeAll(async () => {
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(EmailService)
+      .useValue(fakeEmailService)
+      .compile();
 
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix('api', { exclude: ['health'] });
@@ -289,7 +294,12 @@ describe('Checkout (e2e)', () => {
     const email = uniqueEmail();
     const registerRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, password: 'Str0ngPass!', name: 'Test User', phone: '+51999999999' })
+      .send({
+        email,
+        password: 'Str0ngPass!',
+        name: 'Test User',
+        phone: '+51999999999',
+      })
       .expect(201);
     const accessToken = (registerRes.body as TokenPairBody).accessToken;
     const userRows = await dataSource.query<{ id: string }[]>(
@@ -358,11 +368,58 @@ describe('Checkout (e2e)', () => {
     );
   }, 20_000);
 
+  it('confirmCheckoutSession envía el email de confirmación con el nombre del producto comprado (Task 7)', async () => {
+    const email = uniqueEmail();
+    const registerRes = await request(app.getHttpServer())
+      .post('/api/v1/auth/register')
+      .send({
+        email,
+        password: 'Str0ngPass!',
+        name: 'Test User',
+        phone: '+51999999999',
+      })
+      .expect(201);
+    const accessToken = (registerRes.body as TokenPairBody).accessToken;
+    const userRows = await dataSource.query<{ id: string }[]>(
+      'SELECT id FROM "user" WHERE email = $1',
+      [email],
+    );
+    const userId = userRows[0].id;
+
+    const cart = await addItem(accessToken, fixtureVariantId, 1);
+
+    fakeEmailService.send.mockClear();
+    const fakeSession = {
+      id: `e2e-confirm-email-${Date.now()}`,
+      payment_status: 'paid',
+      amount_total: 1000,
+      metadata: {
+        cartId: cart.id,
+        userId,
+        fulfillmentType: 'DELIVERY',
+        deliveryFormattedAddress: 'Av. Siempre Viva 742, Lima',
+      },
+    } as unknown as Stripe.Checkout.Session;
+    await paymentsService.confirmCheckoutSession(fakeSession);
+
+    const calls = fakeEmailService.send.mock.calls as [SendEmailInput][];
+    const confirmationCall = calls.find((call) => call[0].to === email);
+    expect(confirmationCall).toBeDefined();
+    expect(confirmationCall?.[0].html).toContain(
+      `E2E Checkout Product ${fixtureSuffix}`,
+    );
+  }, 20_000);
+
   it('POST /api/v1/cart/items actualiza recent:user:{id} con el producto agregado', async () => {
     const email = uniqueEmail();
     const registerRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email, password: 'Str0ngPass!', name: 'Test User', phone: '+51999999999' })
+      .send({
+        email,
+        password: 'Str0ngPass!',
+        name: 'Test User',
+        phone: '+51999999999',
+      })
       .expect(201);
     const accessToken = (registerRes.body as TokenPairBody).accessToken;
     const userRows = await dataSource.query<{ id: string }[]>(
@@ -419,7 +476,12 @@ describe('Checkout (e2e)', () => {
     const buyerEmail = uniqueEmail();
     const buyerRegisterRes = await request(app.getHttpServer())
       .post('/api/v1/auth/register')
-      .send({ email: buyerEmail, password: 'Str0ngPass!', name: 'Test User', phone: '+51999999999' })
+      .send({
+        email: buyerEmail,
+        password: 'Str0ngPass!',
+        name: 'Test User',
+        phone: '+51999999999',
+      })
       .expect(201);
     const buyerToken = (buyerRegisterRes.body as TokenPairBody).accessToken;
     const buyerRows = await dataSource.query<{ id: string }[]>(

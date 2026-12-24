@@ -50,6 +50,9 @@ R2_SECRET_ACCESS_KEY=
 R2_BUCKET=techstore-products
 R2_PUBLIC_URL=
 CORS_ORIGIN=http://localhost:3000
+RESEND_API_KEY=
+EMAIL_FROM=TechStore <onboarding@resend.dev>
+FRONTEND_URL=http://localhost:3000
 PORT=3001
 NODE_ENV=development
 ```

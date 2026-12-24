@@ -12,6 +12,9 @@ import { OrderAccessDeniedException } from '../common/exceptions/domain-exceptio
 import { UsersService } from '../users/users.service';
 import { AssignOrderDto } from './dto/assign-order.dto';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto';
+import { EmailService } from '../email/email.service';
+import { deliveryStatusEmail } from '../email/templates/delivery-status';
+import { ConfigService } from '@nestjs/config';
 
 export interface OrderActor {
   userId: string;
@@ -81,6 +84,8 @@ export class OrdersService {
     @InjectRepository(OrderItem)
     private readonly orderItemRepository: Repository<OrderItem>,
     private readonly usersService: UsersService,
+    private readonly emailService: EmailService,
+    private readonly config: ConfigService,
   ) {}
 
   async findAllForActor(actor: OrderActor): Promise<OrderView[]> {
@@ -198,6 +203,26 @@ export class OrdersService {
 
     order.status = dto.status;
     await this.orderRepository.save(order);
+
+    if (
+      dto.status === OrderStatus.OUT_FOR_DELIVERY ||
+      dto.status === OrderStatus.DELIVERED
+    ) {
+      const customer = order.user;
+      if (customer) {
+        const frontendUrl = this.config.get<string>('FRONTEND_URL')!;
+        // Fire-and-forget: EmailService.send() nunca rechaza, await acá solo
+        // agregaría latencia al endpoint sin ningún beneficio de seguridad.
+        void this.emailService.send({
+          to: customer.email,
+          ...deliveryStatusEmail({
+            orderId: order.id,
+            variant: dto.status,
+            trackingUrl: `${frontendUrl}/orders`,
+          }),
+        });
+      }
+    }
 
     const items = await this.orderItemRepository.find({
       where: { orderId: order.id },

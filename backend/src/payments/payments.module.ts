@@ -7,6 +7,8 @@ import { StripeService } from './stripe.service';
 import { PaymentsService } from './payments.service';
 import { PaymentsController } from './payments.controller';
 import { RecommendationsModule } from '../recommendations/recommendations.module';
+import { UsersModule } from '../users/users.module';
+import { EmailModule } from '../email/email.module';
 
 // Order/OrderItem se registran acá (no hay OrdersModule todavía, US3/T063) —
 // PaymentsService los usa por queryRunner.manager, pero TypeORM igual necesita
@@ -15,6 +17,8 @@ import { RecommendationsModule } from '../recommendations/recommendations.module
   imports: [
     TypeOrmModule.forFeature([Payment, Order, OrderItem]),
     RecommendationsModule,
+    UsersModule,
+    EmailModule,
   ],
   controllers: [PaymentsController],
   providers: [StripeService, PaymentsService],
