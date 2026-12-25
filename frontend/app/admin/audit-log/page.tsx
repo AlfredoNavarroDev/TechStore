@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -20,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeletonRows } from "@/components/ui/table-skeleton";
 
 // T076 — panel admin: vista de audit log (US4, FR-036). Mismo patrón de auth
 // client-side que (account)/orders/page.tsx (useSession + fetch en
@@ -112,7 +114,7 @@ export default function AuditLogPage() {
   }
 
   if (sessionStatus === "loading") {
-    return <p className="text-sm text-muted-foreground">Cargando...</p>;
+    return <Skeleton className="h-9 w-40" />;
   }
 
   if (sessionStatus !== "authenticated") {
@@ -185,22 +187,20 @@ export default function AuditLogPage() {
         </Button>
       </form>
 
-      {isLoading && <p className="text-sm text-muted-foreground">Cargando registros...</p>}
-
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {isEmpty && (
         <div
           data-testid="audit-log-empty"
-          className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
+          className="liquid-glass rounded-xl border border-dashed border-border/80 bg-card/45 p-10 text-center text-sm text-muted-foreground"
         >
           No se encontraron registros de auditoría para estos filtros.
         </div>
       )}
 
-      {!isLoading && !error && !isEmpty && (
+      {!error && (isLoading || !isEmpty) && (
         <>
-          <div className="rounded-lg border border-border">
+          <div className="liquid-glass overflow-hidden rounded-xl border border-border/80 bg-card/45">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -212,6 +212,7 @@ export default function AuditLogPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {isLoading ? <TableSkeletonRows cols={5} /> : null}
                 {list.map((entry) => (
                   <TableRow key={entry.id} data-testid="audit-log-row">
                     <TableCell className="align-top">
@@ -251,31 +252,33 @@ export default function AuditLogPage() {
             </Table>
           </div>
 
-          <div className="flex items-center justify-between text-sm">
-            <p className="text-muted-foreground">
-              Página {page} de {totalPages} · {total} registro{total === 1 ? "" : "s"}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-              >
-                Anterior
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page >= totalPages}
-              >
-                Siguiente
-              </Button>
+          {!isLoading && (
+            <div className="flex items-center justify-between text-sm">
+              <p className="text-muted-foreground">
+                Página {page} de {totalPages} · {total} registro{total === 1 ? "" : "s"}
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page <= 1}
+                >
+                  Anterior
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page >= totalPages}
+                >
+                  Siguiente
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
     </div>

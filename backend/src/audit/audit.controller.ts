@@ -10,18 +10,17 @@ export class AuditController {
   constructor(private readonly auditService: AuditService) {}
 
   @Get()
-  async findAll(
+  findAll(
     @Query('entityType') entityType?: string,
     @Query('entityId') entityId?: string,
     @Query('actorUserId') actorUserId?: string,
     @Query('page') page?: string,
   ) {
-    const [items, total] = await this.auditService.findAll({
+    return this.auditService.findAll({
       entityType,
       entityId,
       actorUserId,
       page: page ? Number(page) : undefined,
     });
-    return { items, total };
   }
 }

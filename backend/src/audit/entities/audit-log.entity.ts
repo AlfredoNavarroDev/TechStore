@@ -16,13 +16,7 @@ export enum AuditOperation {
 }
 
 export type AuditEntityType =
-  | 'Order'
-  | 'Product'
-  | 'ProductVariant'
-  | 'Category'
-  | 'Coupon'
-  | 'Promotion'
-  | 'PickupLocation';
+  'Order' | 'Product' | 'ProductVariant' | 'Category' | 'Coupon' | 'Promotion';
 
 @Entity('audit_log')
 @Index('idx_audit_log_entity', ['entityType', 'entityId', 'createdAt'])

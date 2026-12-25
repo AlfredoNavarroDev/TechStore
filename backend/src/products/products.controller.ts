@@ -72,7 +72,7 @@ export class ProductsController {
 
   @Post(':id/variants')
   @Roles(Role.ADMIN, Role.INVENTORY_MANAGER)
-  @Audited('Product')
+  @Audited('ProductVariant')
   addVariant(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: CreateProductVariantDto,
@@ -86,7 +86,7 @@ export class ProductsController {
   // editar stock/precio/attributes de una variante existente.
   @Patch(':id/variants/:variantId')
   @Roles(Role.ADMIN, Role.INVENTORY_MANAGER)
-  @Audited('Product')
+  @Audited('ProductVariant')
   updateVariant(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('variantId', ParseUUIDPipe) variantId: string,
@@ -98,7 +98,7 @@ export class ProductsController {
   @Delete(':id/variants/:variantId')
   @HttpCode(HttpStatus.NO_CONTENT)
   @Roles(Role.ADMIN, Role.INVENTORY_MANAGER)
-  @Audited('Product')
+  @Audited('ProductVariant')
   removeVariant(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('variantId', ParseUUIDPipe) variantId: string,
