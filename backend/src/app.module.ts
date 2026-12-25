@@ -9,7 +9,6 @@ import { CommonModule } from './common/common.module';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
-import { PickupLocationsModule } from './pickup-locations/pickup-locations.module';
 import { CategoriesModule } from './categories/categories.module';
 import { ProductsModule } from './products/products.module';
 import { CartModule } from './cart/cart.module';
@@ -18,6 +17,7 @@ import { OrdersModule } from './orders/orders.module';
 import { CouponsModule } from './coupons/coupons.module';
 import { PromotionsModule } from './promotions/promotions.module';
 import { RecommendationsModule } from './recommendations/recommendations.module';
+import { WishlistModule } from './wishlist/wishlist.module';
 
 /**
  * Módulo raíz. Agrupa configuración (env), acceso a datos (TypeORM/Postgres)
@@ -35,7 +35,6 @@ import { RecommendationsModule } from './recommendations/recommendations.module'
     UsersModule,
     AuditModule,
     AuthModule,
-    PickupLocationsModule,
     CategoriesModule,
     ProductsModule,
     PaymentsModule,
@@ -44,6 +43,7 @@ import { RecommendationsModule } from './recommendations/recommendations.module'
     CouponsModule,
     PromotionsModule,
     RecommendationsModule,
+    WishlistModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
