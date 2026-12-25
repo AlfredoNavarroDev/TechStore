@@ -26,12 +26,13 @@ describe("ForYouSection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
-  it("no renderiza nada mientras carga ni si la lista viene vacía", async () => {
+  it("muestra un skeleton mientras carga y no renderiza nada si la lista viene vacía", async () => {
     useSessionMock.mockReturnValue({ data: null, status: "unauthenticated" });
     getForYouProductsMock.mockResolvedValue([]);
     const { container } = render(<ForYouSection />);
+    expect(container.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
     await waitFor(() => expect(getForYouProductsMock).toHaveBeenCalled());
-    expect(container).toBeEmptyDOMElement();
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 
   it("renderiza los productos recomendados una vez cargan", async () => {

@@ -58,3 +58,25 @@ export async function recordProductView(actor: CartActor, productId: string): Pr
     // intencional — ver comentario arriba
   }
 }
+
+// "Historial" de Mi Perfil (mockup historial_techstore_*) — reusa la misma
+// señal `recent:<actorKey>` que ya alimenta recordProductView/getForYou, pero
+// acá se listan los productos vistos tal cual, no derivados.
+export async function getRecentlyViewed(actor: CartActor, limit = 20): Promise<Product[]> {
+  return safeProductList(() =>
+    fetch(`${API_URL}/recommendations/recent?limit=${limit}`, {
+      headers: actorHeaders(actor),
+      cache: "no-store",
+    }),
+  );
+}
+
+export async function clearRecentlyViewed(actor: CartActor): Promise<void> {
+  const res = await fetch(`${API_URL}/recommendations/recent`, {
+    method: "DELETE",
+    headers: actorHeaders(actor),
+  });
+  if (!res.ok) {
+    throw new Error(`No se pudo limpiar el historial (${res.status})`);
+  }
+}

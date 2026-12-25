@@ -67,6 +67,47 @@ export class RecommendationsService {
     await this.touchRecent(key, [productId]);
   }
 
+  // Lee `recent:<actorKey>` (poblado por touchRecent en recordView/
+  // recordCartAdd/recordPurchase) sin usarlo como semilla de recomendación
+  // — a diferencia de getForYou, acá se devuelven los productos vistos
+  // tal cual, más recientes primero (para la pestaña "Historial" de Mi
+  // Perfil, mockup historial_techstore_*).
+  private async recentIds(actorKey: string, limit: number): Promise<string[]> {
+    try {
+      const entries = await this.redis.client.zRangeWithScores(
+        `recent:${actorKey}`,
+        0,
+        limit - 1,
+        { REV: true },
+      );
+      return entries.map((e) => e.value);
+    } catch (err) {
+      this.logger.warn(
+        `No se pudo leer recent:${actorKey}: ${(err as Error).message}`,
+      );
+      return [];
+    }
+  }
+
+  async getRecentlyViewed(actor: CartActor, limit = 20): Promise<Product[]> {
+    const key = this.actorKey(actor);
+    if (!key) return [];
+    const ids = await this.recentIds(key, limit);
+    return this.products.findByIds(ids);
+  }
+
+  async clearRecentlyViewed(actor: CartActor): Promise<void> {
+    const key = this.actorKey(actor);
+    if (!key) return;
+    try {
+      await this.redis.del(`recent:${key}`);
+    } catch (err) {
+      this.logger.warn(
+        `No se pudo borrar recent:${key}: ${(err as Error).message}`,
+      );
+    }
+  }
+
   async recordCartAdd(
     actor: CartActor,
     productVariantId: string,
@@ -194,11 +235,17 @@ export class RecommendationsService {
     }
     for (const id of [...excludeIds, ...productIds]) scoreMap.delete(id);
 
-    let ids = [...scoreMap.entries()]
+    const ids = [...scoreMap.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([id]) => id);
 
-    if (ids.length < limit) {
+    // `ids` viene de Redis y puede referenciar productos ya borrados de
+    // Postgres (contador huérfano) — se resuelve primero y se completa según
+    // el conteo real, no según `ids.length`, o el relleno nunca se activa
+    // aunque la sección termine devolviendo menos productos que `limit`.
+    let products = await this.products.findByIds(ids.slice(0, limit));
+
+    if (products.length < limit) {
       const { categoryIds, brands } =
         await this.seedCategoriesAndBrands(productIds);
       const fillExclude = [...new Set([...excludeIds, ...productIds, ...ids])];
@@ -206,12 +253,15 @@ export class RecommendationsService {
         categoryIds,
         brands,
         fillExclude,
-        (limit - ids.length) * FALLBACK_POOL_MULTIPLIER,
+        (limit - products.length) * FALLBACK_POOL_MULTIPLIER,
       );
-      ids = [...ids, ...fillerIds];
+      const fillerProducts = await this.products.findByIds(
+        fillerIds.slice(0, limit - products.length),
+      );
+      products = [...products, ...fillerProducts];
     }
 
-    return this.products.findByIds(ids.slice(0, limit));
+    return products;
   }
 
   async getRelated(productId: string, limit = 8): Promise<Product[]> {
@@ -320,14 +370,20 @@ export class RecommendationsService {
 
     if (recentIds.length === 0) {
       const popularIds = await this.popularProductIds(limit);
-      if (popularIds.length < limit) {
-        const filler = await this.recentCatalogProductIds(
+      // popular:global puede tener contadores huérfanos de productos ya
+      // borrados — se resuelve primero y se completa según el conteo real
+      // de productos encontrados, no según popularIds.length, o el relleno
+      // nunca se activa aunque falten productos en el resultado final.
+      const popularProducts = await this.products.findByIds(popularIds);
+      if (popularProducts.length < limit) {
+        const fillerIds = await this.recentCatalogProductIds(
           popularIds,
-          limit - popularIds.length,
+          limit - popularProducts.length,
         );
-        return this.products.findByIds([...popularIds, ...filler]);
+        const fillerProducts = await this.products.findByIds(fillerIds);
+        return [...popularProducts, ...fillerProducts];
       }
-      return this.products.findByIds(popularIds);
+      return popularProducts;
     }
 
     const { categoryIds, brands } =

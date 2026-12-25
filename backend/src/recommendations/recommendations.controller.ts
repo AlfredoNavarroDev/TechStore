@@ -1,8 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
@@ -74,6 +77,31 @@ export class RecommendationsController {
     return this.recommendations.getForYou(
       this.toActor(user, guestCartId),
       query.limit ?? 12,
+    );
+  }
+
+  // "Historial" de Mi Perfil (mockup historial_techstore_*) — productos
+  // vistos tal cual (no derivados), misma fuente Redis que getForYou.
+  @Get('recent')
+  getRecentlyViewed(
+    @CurrentUser() user: JwtPayload | undefined,
+    @Headers(GUEST_CART_HEADER) guestCartId: string | undefined,
+    @Query() query: LimitQueryDto,
+  ): Promise<Product[]> {
+    return this.recommendations.getRecentlyViewed(
+      this.toActor(user, guestCartId),
+      query.limit ?? 20,
+    );
+  }
+
+  @Delete('recent')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async clearRecentlyViewed(
+    @CurrentUser() user: JwtPayload | undefined,
+    @Headers(GUEST_CART_HEADER) guestCartId: string | undefined,
+  ): Promise<void> {
+    await this.recommendations.clearRecentlyViewed(
+      this.toActor(user, guestCartId),
     );
   }
 }
