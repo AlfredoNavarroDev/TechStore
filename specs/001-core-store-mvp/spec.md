@@ -4,9 +4,19 @@
 
 **Created**: 2026-08-07
 
-**Status**: Draft
+**Status**: Historical — describes the shipped MVP as of 2026-08-25 (`tasks.md`, 115/115 done). Kept as-is, not maintained going forward; new work is tracked as its own numbered spec (see Addendum below).
 
 **Input**: User description: "Tienda virtual (TechStore) dedicada a la venta de periféricos, componentes y todo lo relacionado a computadoras y laptops, con recojo en local o delivery (tarifa fija). RBAC con 4 roles (USER, ADMIN, INVENTORY_MANAGER, DELIVERY). Funcionalidades: catálogo con filtrado y búsqueda, carrito de compras, checkout con pasarela de pagos, gestión de pedidos (historial y estado), panel de administración de inventario, autenticación y autorización JWT."
+
+## Addendum (2026-12-24)
+
+This spec, and its sibling `plan.md`/`data-model.md`/`contracts/api.md`/`quickstart.md`/`tasks.md`, describe the MVP as designed and shipped in August 2026 — **including in-store pickup** as a fulfillment option (`pickupLocationId`, `pickup_location` table, admin pickup-locations panel). Pickup was later removed from the product entirely (migration `RemovePickup`, `backend/src/pickup-locations/*` deleted, admin page removed) — **this spec was not updated to reflect that removal** and still documents pickup as if it were live. Treat any mention of pickup/`pickupLocationId` in this folder as historical, not current behavior.
+
+Feature work shipped after this MVP is tracked in its own numbered spec instead of being folded back into this one:
+
+- `specs/002-product-recommendations/` — related/personalized product recommendations
+- `specs/003-phone-and-brand/` — mandatory customer phone + Cajito mascot branding
+- `specs/004-resend-email/` — transactional email (order confirmation, delivery status, password reset, welcome)
 
 ## Clarifications
 

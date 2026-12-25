@@ -6,3 +6,4 @@
 stitch-ai/
 skills-lock.json
 .playwright-mcp/
+*.log

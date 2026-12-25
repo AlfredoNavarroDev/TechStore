@@ -1,6 +1,6 @@
 # TechStore
 
-Tienda digital de productos tecnológicos (laptops, PCs, componentes, periféricos), con delivery (tarifa fija) y recojo personal en sucursales.
+Tienda digital de productos tecnológicos (laptops, PCs, componentes, periféricos), 100% delivery (tarifa fija, con mapa de seguimiento).
 
 Proyecto de portafolio — full-stack e-commerce con backend modular, auth, carrito, checkout y pagos.
 
@@ -10,14 +10,20 @@ Proyecto de portafolio — full-stack e-commerce con backend modular, auth, carr
 - NestJS 11 + TypeORM sobre **Neon Postgres**
 - **Redis** (cliente oficial, ej. Redis Cloud) — guest cart, cache de catálogo
 - **Cloudflare R2** — fotos de producto (S3-compatible, URL guardada en Postgres)
-- Auth: JWT + roles, puente con NextAuth para OAuth
-- Stripe (Checkout Sessions + webhooks)
+- Auth: JWT + roles (`USER`/`ADMIN`/`DELIVERY`), puente con NextAuth para OAuth, hash de contraseña con `bcrypt`
+- **Stripe** (Checkout Sessions + webhooks)
+- **Resend** — email transaccional (bienvenida, confirmación de pedido, reset de contraseña, estado de delivery)
+- Validación de env y DTOs con **Zod** / `class-validator`
+- Rate limiting con `@nestjs/throttler`, seguridad de headers con `helmet`
 - API versionada por URI (`/api/v1`)
 
 **Frontend** (`frontend/`)
 - Next.js 16 (App Router) + React 19
 - NextAuth (Credentials + Google)
-- Tailwind CSS
+- Tailwind CSS v4 + **shadcn/ui** (Radix UI) para componentes
+- `react-hook-form` para formularios, `sonner` para toasts, `lucide-react` para íconos
+- **Leaflet** / `react-leaflet` — mapa de seguimiento de delivery
+- Vitest + Testing Library para tests
 
 ## Estructura
 
@@ -27,9 +33,19 @@ TechStore/
 └── frontend/    # Next.js App Router
 ```
 
+## Funcionalidades
+
+- **Catálogo**: categorías, productos con variantes e imágenes, búsqueda/filtros, recomendaciones de productos.
+- **Cuenta**: registro, login (credenciales + Google vía NextAuth), recuperación de contraseña, perfil editable (datos + teléfono), historial de compras, favoritos (wishlist).
+- **Carrito y checkout**: carrito con stock hold temporal, cupones, promociones, pago con Stripe Checkout (webhooks).
+- **Pedidos**: seguimiento de estado (`PAID → PREPARING → OUT_FOR_DELIVERY → DELIVERED`), delivery a domicilio (tarifa fija) con mapa de seguimiento en vivo; rol `DELIVERY` dedicado para repartidores (solo puede marcar `OUT_FOR_DELIVERY → DELIVERED` en pedidos asignados).
+- **Email transaccional** (Resend): bienvenida, confirmación de pedido, reset de contraseña, estado de delivery.
+- **Panel admin**: productos, categorías, cupones, promociones, pedidos (gestión de estado), log de auditoría.
+- **Auditoría**: registro de cambios sobre entidades sensibles (actor, diff antes/después, timestamp).
+
 ## Modelo de datos (resumen)
 
-`User`, `Category`, `Product` + `ProductVariant` + `ProductImage`, `PickupLocation`, `Cart`/`CartItem`/`StockHold`, `Order`/`OrderItem` (`fulfillmentType`: DELIVERY | PICKUP), `Payment`, `Coupon`/`CouponRedemption`, `Promotion`, `AuditLog`. (`WishlistItem` está en `data-model.md` pero fuera de alcance de esta implementación — ver Assumptions del spec.)
+`User` (roles: `USER` | `ADMIN` | `DELIVERY`), `Category`, `Product` + `ProductVariant` + `ProductImage`, `Cart`/`CartItem`/`StockHold`, `Order`/`OrderItem` (delivery únicamente — sin recojo en sucursal), `Payment`, `Coupon`/`CouponRedemption`, `Promotion`, `WishlistItem`, `PasswordResetToken`, `AuditLog`.
 
 ## Variables de entorno
 
@@ -91,8 +107,10 @@ Backend en **Render**, frontend en **Vercel**, dominios por defecto de cada prov
 | Comando | Dónde | Qué hace |
 |---|---|---|
 | `npm run start:dev` | backend | Nest en modo watch |
-| `npm run test` / `test:e2e` | backend | Tests |
-| `npm run migration:run` | backend | Corre migraciones TypeORM contra Neon |
+| `npm run test` / `test:e2e` | backend, frontend (`test` solo) | Tests (frontend usa Vitest) |
+| `npm run migration:generate` / `migration:create` | backend | Genera/crea una migration TypeORM |
+| `npm run migration:run` / `migration:revert` | backend | Corre/revierte migraciones contra Neon |
+| `npm run seed` | backend | Carga datos semilla |
 | `npm run lint` | backend, frontend | Lint |
 | `npm run build` | backend, frontend | Build de producción |
 | `npm run dev` | frontend | Next dev server |
