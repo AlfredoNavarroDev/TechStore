@@ -10,16 +10,6 @@ export class InsufficientStockException extends BusinessException {
   }
 }
 
-export class InvalidFulfillmentException extends BusinessException {
-  constructor() {
-    super(
-      400,
-      'INVALID_FULFILLMENT',
-      'Elegí recojo en sucursal o delivery con una dirección válida — no ambos, no ninguno.',
-    );
-  }
-}
-
 export class CouponInvalidException extends BusinessException {
   constructor(
     reason: 'EXPIRED' | 'INACTIVE' | 'LIMIT_REACHED' | 'MIN_AMOUNT_NOT_MET',

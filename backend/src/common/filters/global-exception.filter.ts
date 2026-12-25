@@ -12,7 +12,6 @@ import { BusinessException } from '../exceptions/business.exception';
 import {
   DuplicateResourceException,
   InsufficientStockException,
-  InvalidFulfillmentException,
 } from '../exceptions/domain-exceptions';
 
 /**
@@ -102,9 +101,6 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     if (code === CHECK_VIOLATION_SQLSTATE) {
       if (constraint === 'chk_stock_non_negative') {
         return new InsufficientStockException();
-      }
-      if (constraint === 'chk_fulfillment_consistency') {
-        return new InvalidFulfillmentException();
       }
       if (constraint === 'chk_coupon_usage') {
         // No debería dispararse nunca — el trigger ya previene pasarse del límite.

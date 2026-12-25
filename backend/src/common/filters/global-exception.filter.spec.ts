@@ -62,17 +62,6 @@ describe('GlobalExceptionFilter', () => {
     );
   });
 
-  it('catch: 23514 + chk_fulfillment_consistency → InvalidFulfillmentException (400)', () => {
-    filter.catch(
-      buildQueryFailedError('23514', 'chk_fulfillment_consistency'),
-      host,
-    );
-    expect(statusMock).toHaveBeenCalledWith(400);
-    expect(jsonMock).toHaveBeenCalledWith(
-      expect.objectContaining({ code: 'INVALID_FULFILLMENT' }),
-    );
-  });
-
   it('catch: 23505 + constraint mapeado (UQ_user_email) → DuplicateResourceException (409)', () => {
     filter.catch(buildQueryFailedError('23505', 'UQ_user_email'), host);
     expect(statusMock).toHaveBeenCalledWith(409);

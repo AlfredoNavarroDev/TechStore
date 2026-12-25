@@ -16,6 +16,19 @@ export const envSchema: z.ZodType<Record<string, unknown>> = z.object({
         message: 'DATABASE_URL debe ser una connection string de Postgres',
       },
     ),
+  // DB separada para e2e (NODE_ENV=test) — si no está seteada, DatabaseModule
+  // cae a DATABASE_URL. Opcional: sin este campo en el schema, zod lo
+  // descartaba del objeto validado y ConfigService.get() siempre daba
+  // undefined, aunque la var existiera en process.env/.env.
+  TEST_DATABASE_URL: z
+    .string()
+    .refine(
+      (v) => v.startsWith('postgres://') || v.startsWith('postgresql://'),
+      {
+        message: 'TEST_DATABASE_URL debe ser una connection string de Postgres',
+      },
+    )
+    .optional(),
 
   // Redis (cliente oficial, ej. Redis Cloud)
   REDIS_URL: z
