@@ -5,12 +5,11 @@ import type { FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { Eye, EyeOff } from "lucide-react";
 import { register } from "@/lib/api-client";
 import { mergeGuestCartOnLogin } from "@/lib/merge-guest-cart-on-login";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { AuthShell } from "@/components/auth-shell";
+import { AuthCard } from "@/components/auth-card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 // T065 — registro: POST directo a /auth/register (no pasa por NextAuth, T064
@@ -29,6 +28,7 @@ function RegisterForm() {
   const [phone, setPhone] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,102 +60,117 @@ function RegisterForm() {
   }
 
   return (
-    <div className="px-6 py-10">
-      <Card className="mx-auto mt-16 max-w-sm">
-        <CardContent className="space-y-6">
-          <h1 className="text-2xl font-semibold text-foreground">Crear cuenta</h1>
+    <AuthCard
+      ariaLabel="Crear cuenta"
+      title="Crea tu cuenta"
+      description="Compra tecnología con envío express en Lima Metropolitana."
+    >
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium text-foreground">Nombre completo</span>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            autoComplete="name"
+            placeholder="Tu nombre y apellido"
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full rounded-xl border border-border bg-card/85 px-4 py-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        </label>
 
-          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <div className="space-y-2">
-              <Label htmlFor="name">Nombre</Label>
-              <Input
-                id="name"
-                name="name"
-                type="text"
-                autoComplete="name"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-medium text-foreground">Correo electrónico</span>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full rounded-xl border border-border bg-card/85 px-3 py-2.5 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-sm font-medium text-foreground">Teléfono</span>
+            <input
+              id="phone"
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              required
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="w-full rounded-xl border border-border bg-card/85 px-3 py-2.5 text-sm text-foreground outline-none tabular-nums focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </label>
+        </div>
+        <p className="-mt-2 text-xs text-muted-foreground">Lo usará el repartidor para contactarte en la entrega.</p>
 
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="password" className="text-sm font-medium text-foreground">
+            Contraseña
+          </label>
+          <div className="relative">
+            <input
+              id="password"
+              name="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              minLength={8}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-xl border border-border bg-card/85 py-2.5 pl-4 pr-11 text-sm text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+            <button
+              type="button"
+              aria-label="Mostrar u ocultar contraseña"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-2.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+            >
+              {showPassword ? <EyeOff className="h-[18px] w-[18px]" /> : <Eye className="h-[18px] w-[18px]" />}
+            </button>
+          </div>
+          <span className="text-xs text-muted-foreground">Mínimo 8 caracteres.</span>
+        </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="phone">Teléfono</Label>
-              <Input
-                id="phone"
-                name="phone"
-                type="tel"
-                autoComplete="tel"
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">
-                Lo usará el repartidor para contactarte en la entrega.
-              </p>
-            </div>
+        {error && (
+          <Alert variant="destructive">
+            <AlertDescription data-testid="register-error">{error}</AlertDescription>
+          </Alert>
+        )}
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Contraseña</Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                minLength={8}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground">Mínimo 8 caracteres.</p>
-            </div>
+        <button
+          type="submit"
+          data-testid="register-submit"
+          disabled={isSubmitting}
+          className="liquid-pill mt-1 w-full rounded-full bg-primary py-3 text-sm font-medium text-primary-foreground hover:opacity-95 disabled:opacity-60"
+        >
+          {isSubmitting ? "Creando cuenta..." : "Crear cuenta"}
+        </button>
+      </form>
 
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription data-testid="register-error">{error}</AlertDescription>
-              </Alert>
-            )}
-
-            <Button type="submit" data-testid="register-submit" disabled={isSubmitting} className="w-full">
-              {isSubmitting ? "Creando cuenta..." : "Crear cuenta"}
-            </Button>
-          </form>
-
-          <p className="text-center text-sm text-muted-foreground">
-            ¿Ya tenés cuenta?{" "}
-            <Link href="/login" className="font-medium text-foreground">
-              Iniciá sesión
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+      <p className="text-center text-sm text-muted-foreground">
+        ¿Ya tienes cuenta?{" "}
+        <Link href="/login" className="font-medium text-primary hover:underline">
+          Iniciar sesión
+        </Link>
+      </p>
+    </AuthCard>
   );
 }
 
 export default function RegisterPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="px-6 py-10">
-          <p className="mx-auto mt-16 max-w-sm text-sm text-muted-foreground">Cargando...</p>
-        </div>
-      }
-    >
-      <RegisterForm />
-    </Suspense>
+    <AuthShell>
+      <Suspense fallback={<p className="text-sm text-muted-foreground">Cargando...</p>}>
+        <RegisterForm />
+      </Suspense>
+    </AuthShell>
   );
 }
