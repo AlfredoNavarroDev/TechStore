@@ -122,74 +122,6 @@ export async function deleteCategory(accessToken: string, id: string): Promise<v
   }
 }
 
-// T075 — panel admin de sucursales (US4). Shape confirmado contra
-// backend/src/pickup-locations/pickup-locations.controller.ts
-// (CreatePickupLocationDto / UpdatePickupLocationDto): { name, address,
-// active? }. No existe DELETE — desactivar es PATCH { active: false }
-// (pickup-locations.controller.ts, comentario T070).
-export interface PickupLocation {
-  id: string;
-  name: string;
-  address: string;
-  active: boolean;
-}
-
-export interface CreatePickupLocationInput {
-  name: string;
-  address: string;
-}
-
-export type UpdatePickupLocationInput = Partial<
-  CreatePickupLocationInput & { active: boolean }
->;
-
-export async function getPickupLocations(): Promise<PickupLocation[]> {
-  const res = await fetch(`${API_URL}/pickup-locations`, { cache: "no-store" });
-  if (!res.ok) {
-    throw new Error(`No se pudo cargar las sucursales (${res.status})`);
-  }
-  return res.json() as Promise<PickupLocation[]>;
-}
-
-export async function createPickupLocation(
-  accessToken: string,
-  input: CreatePickupLocationInput,
-): Promise<PickupLocation> {
-  const res = await fetch(`${API_URL}/pickup-locations`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(input),
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => null);
-    throw new Error(body?.message ?? `No se pudo crear la sucursal (${res.status})`);
-  }
-  return res.json() as Promise<PickupLocation>;
-}
-
-export async function updatePickupLocation(
-  accessToken: string,
-  id: string,
-  input: UpdatePickupLocationInput,
-): Promise<PickupLocation> {
-  const res = await fetch(`${API_URL}/pickup-locations/${id}`, {
-    method: "PATCH",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(input),
-  });
-  if (!res.ok) {
-    const body = await res.json().catch(() => null);
-    throw new Error(body?.message ?? `No se pudo actualizar la sucursal (${res.status})`);
-  }
-  return res.json() as Promise<PickupLocation>;
-}
-
 export async function getProducts(
   params: FindProductsParams = {},
 ): Promise<PaginatedProducts> {
@@ -458,20 +390,14 @@ export async function reorderProductImages(
 
 // T066 — historial de pedidos propio (data-model.md §Order/§OrderItem;
 // contracts/api.md §Pedidos: GET /orders filtra por rol, USER recibe solo
-// los suyos). Backend de este endpoint en desarrollo paralelo — la forma
-// exacta (en particular OrderItemView y el nombre del campo de dirección de
-// retiro) debe verificarse contra la implementación real una vez mergeada.
+// los suyos). Tienda 100% delivery — no existe más la opción de retiro.
 export type OrderStatus =
   | "PENDING_PAYMENT"
   | "PAID"
   | "PREPARING"
   | "OUT_FOR_DELIVERY"
   | "DELIVERED"
-  | "READY_FOR_PICKUP"
-  | "PICKED_UP"
   | "CANCELLED";
-
-export type FulfillmentType = "DELIVERY" | "PICKUP";
 
 export interface OrderItemView {
   id: string;
@@ -487,16 +413,17 @@ export interface OrderView {
   customerName: string;
   customerPhone: string | null;
   assignedDeliveryUserId: string | null;
+  assignedDeliveryUserName: string | null;
+  assignedDeliveryUserPhone: string | null;
   status: OrderStatus;
-  fulfillmentType: FulfillmentType;
   deliveryFormattedAddress: string | null;
-  pickupLocationId: string | null;
-  pickupLocationName: string | null;
   deliveryFeeCents: number;
+  couponCode: string | null;
   discountCents: number;
   totalCents: number;
   currency: string;
   createdAt: string;
+  updatedAt: string;
   items: OrderItemView[];
 }
 
@@ -506,12 +433,29 @@ export async function getOrders(accessToken: string): Promise<OrderView[]> {
     cache: "no-store",
   });
   if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error("SESSION_EXPIRED");
+    }
     const body = await res.json().catch(() => null);
     throw new Error(
       body?.message ?? `No se pudo cargar el historial de pedidos (${res.status})`,
     );
   }
   return res.json() as Promise<OrderView[]>;
+}
+
+// Detalle de un pedido (GET /orders/:id) — mismo OrderView que la lista,
+// usado por la página dedicada app/(account)/orders/[id].
+export async function getOrder(accessToken: string, id: string): Promise<OrderView> {
+  const res = await fetch(`${API_URL}/orders/${id}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo cargar el pedido (${res.status})`);
+  }
+  return res.json() as Promise<OrderView>;
 }
 
 // T078 — ADMIN asigna repartidor a un pedido delivery (FR-022).
@@ -549,12 +493,76 @@ export async function updateOrderStatus(
   return parseAdminJson<OrderView>(res, "No se pudo actualizar el estado del pedido");
 }
 
+// Wishlist (favoritos) — CRUD simple sobre WishlistItem (backend
+// src/wishlist), autenticado, cualquier rol. Identificado por
+// productVariantId (no por el id propio del WishlistItem): la card de
+// producto conoce la variante, no el id del registro de wishlist.
+export interface WishlistItemView {
+  id: string;
+  productVariantId: string;
+  productId: string;
+  productName: string;
+  productImageUrl: string | null;
+  unitPriceCents: number;
+  effectiveStock: number;
+  createdAt: string;
+}
+
+export async function getWishlist(accessToken: string): Promise<WishlistItemView[]> {
+  const res = await fetch(`${API_URL}/wishlist`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error("SESSION_EXPIRED");
+    }
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo cargar tu lista de favoritos (${res.status})`);
+  }
+  return res.json() as Promise<WishlistItemView[]>;
+}
+
+export async function addToWishlist(
+  accessToken: string,
+  productVariantId: string,
+): Promise<WishlistItemView> {
+  const res = await fetch(`${API_URL}/wishlist`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ productVariantId }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo agregar a favoritos (${res.status})`);
+  }
+  return res.json() as Promise<WishlistItemView>;
+}
+
+export async function removeFromWishlist(
+  accessToken: string,
+  productVariantId: string,
+): Promise<void> {
+  const res = await fetch(`${API_URL}/wishlist/${productVariantId}`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo quitar de favoritos (${res.status})`);
+  }
+}
+
 // T071 — GET /users?role= (ADMIN), usado para listar candidatos DELIVERY al
 // asignar un pedido.
 export interface PublicUser {
   id: string;
   email: string;
   name: string;
+  phone: string | null;
   role: string;
   createdAt: string;
   updatedAt: string;
@@ -570,6 +578,46 @@ export async function getUsers(
     cache: "no-store",
   });
   return parseAdminJson<PublicUser[]>(res, "No se pudo cargar la lista de usuarios");
+}
+
+// Perfil propio del usuario autenticado (GET/PATCH /users/me, cualquier rol).
+export interface UpdateProfileInput {
+  name?: string;
+  phone?: string;
+}
+
+export async function getMe(accessToken: string): Promise<PublicUser> {
+  const res = await fetch(`${API_URL}/users/me`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    cache: "no-store",
+  });
+  if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error("SESSION_EXPIRED");
+    }
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo cargar tu perfil (${res.status})`);
+  }
+  return res.json() as Promise<PublicUser>;
+}
+
+export async function updateMyProfile(
+  accessToken: string,
+  input: UpdateProfileInput,
+): Promise<PublicUser> {
+  const res = await fetch(`${API_URL}/users/me`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo actualizar tu perfil (${res.status})`);
+  }
+  return res.json() as Promise<PublicUser>;
 }
 
 // T089 — CRUD de cupones (ADMIN, US6). `code` único case-insensitive;
@@ -733,18 +781,38 @@ export type AuditEntityType =
   | "ProductVariant"
   | "Category"
   | "Coupon"
-  | "Promotion"
-  | "PickupLocation";
+  | "Promotion";
 
 export type AuditOperation = "CREATE" | "UPDATE" | "DELETE";
+
+// Un cambio de campo ya resuelto por el backend (AuditService.findAll):
+// `label` es la etiqueta en español del campo (ej. "Stock" para
+// stockQuantity), `from`/`to` son los valores crudos tal cual quedaron en la
+// fila — formatearlos (fechas, centavos, booleanos) queda del lado visual.
+export interface AuditChange {
+  field: string;
+  label: string;
+  from: unknown;
+  to: unknown;
+}
 
 export interface AuditLogEntry {
   id: string;
   actorUserId: string;
+  // Quién hizo la acción — null solo si el usuario autor fue borrado
+  // (debería ser raro: actorUserId es RESTRICT en la FK).
+  actor: { id: string; name: string; email: string } | null;
   entityType: AuditEntityType;
   entityId: string;
+  // Nombre/código/referencia legible de la entidad (ej. "iPhone 15 (Color:
+  // Azul)", "Cupón VERANO10", "Pedido #1e2d2e4c") — ya resuelto por el
+  // backend contra la tabla correspondiente; no requiere otro fetch.
+  entityLabel: string;
   operation: AuditOperation;
+  // Diff crudo campo→{from,to}, se mantiene por compatibilidad — preferir
+  // `changes` (misma info, ya con `label` en español).
   metadata: Record<string, { from: unknown; to: unknown }> | null;
+  changes: AuditChange[] | null;
   createdAt: string;
 }
 
@@ -808,4 +876,32 @@ export async function register(input: RegisterInput): Promise<AuthTokens> {
     throw new Error(body?.message ?? `No se pudo completar el registro (${res.status}).`);
   }
   return res.json() as Promise<AuthTokens>;
+}
+
+// Siempre 200, exista o no el email (AuthService.forgotPassword, enumeration-safe
+// por diseño) — nunca tratar un 200 acá como confirmación de que el correo existe.
+export async function forgotPassword(email: string): Promise<void> {
+  const res = await fetch(`${API_URL}/auth/forgot-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(body?.message ?? `No se pudo procesar la solicitud (${res.status}).`);
+  }
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<void> {
+  const res = await fetch(`${API_URL}/auth/reset-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, newPassword }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new Error(
+      body?.message ?? `El enlace es inválido o expiró (${res.status}).`,
+    );
+  }
 }
