@@ -8,7 +8,7 @@ vi.mock("next/navigation", () => ({
 import AdminLayout from "@/app/admin/layout";
 
 describe("AdminLayout", () => {
-  it("renders links to all seven admin sections", () => {
+  it("renders links to all six admin sections", () => {
     render(
       <AdminLayout>
         <p>content</p>
@@ -20,7 +20,6 @@ describe("AdminLayout", () => {
       "Pedidos",
       "Cupones",
       "Promociones",
-      "Sucursales",
       "Auditoría",
     ]) {
       expect(screen.getByRole("link", { name: label })).toBeInTheDocument();

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { ActiveBadge } from "@/components/active-badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -25,6 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeletonRows } from "@/components/ui/table-skeleton";
 import {
   Sheet,
   SheetContent,
@@ -293,7 +295,7 @@ export default function AdminCouponsPage() {
   }
 
   if (sessionStatus === "loading") {
-    return <p className="text-sm text-muted-foreground">Cargando...</p>;
+    return <Skeleton className="h-9 w-40" />;
   }
 
   if (sessionStatus !== "authenticated") {
@@ -469,21 +471,19 @@ export default function AdminCouponsPage() {
         </Sheet>
       </div>
 
-      {isLoading && <p className="text-sm text-muted-foreground">Cargando cupones...</p>}
-
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {isEmpty && (
         <div
           data-testid="coupons-empty"
-          className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
+          className="liquid-glass rounded-xl border border-dashed border-border/80 bg-card/45 p-10 text-center text-sm text-muted-foreground"
         >
           No hay cupones registrados.
         </div>
       )}
 
-      {!isLoading && !error && !isEmpty && (
-        <div className="rounded-lg border border-border">
+      {!error && (isLoading || !isEmpty) && (
+        <div className="liquid-glass overflow-hidden rounded-xl border border-border/80 bg-card/45">
           <Table>
             <TableHeader>
               <TableRow>
@@ -498,6 +498,7 @@ export default function AdminCouponsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {isLoading ? <TableSkeletonRows cols={8} /> : null}
               {list.map((coupon) => (
                 <TableRow key={coupon.id} data-testid="coupon-row">
                   <TableCell>

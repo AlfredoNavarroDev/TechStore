@@ -13,6 +13,18 @@ const addCartItemMock = vi.fn().mockResolvedValue({ items: [] });
 vi.mock("@/lib/cart-client", () => ({
   addCartItem: (...args: unknown[]) => addCartItemMock(...args),
 }));
+// El corazón de favoritos no es lo que este archivo prueba — se stubea el
+// hook en vez de envolver cada render con WishlistProvider + mock de fetch.
+vi.mock("@/lib/wishlist-context", () => ({
+  useWishlist: () => ({
+    items: [],
+    ids: new Set<string>(),
+    isLoading: false,
+    isInWishlist: () => false,
+    toggle: vi.fn(),
+    refresh: vi.fn(),
+  }),
+}));
 
 const baseVariant: ProductVariant = {
   id: "v1",
@@ -32,7 +44,7 @@ describe("VariantSelector stock badge", () => {
     useSessionMock.mockReturnValue({ data: null, status: "unauthenticated" });
     render(
       <CartCountProvider>
-        <VariantSelector variants={[baseVariant]} />
+        <VariantSelector variants={[baseVariant]} productName="Test Product" />
       </CartCountProvider>,
     );
     expect(screen.getByText("Disponible")).toBeInTheDocument();
@@ -42,7 +54,10 @@ describe("VariantSelector stock badge", () => {
     useSessionMock.mockReturnValue({ data: null, status: "unauthenticated" });
     render(
       <CartCountProvider>
-        <VariantSelector variants={[{ ...baseVariant, effectiveStock: 2 }]} />
+        <VariantSelector
+          variants={[{ ...baseVariant, effectiveStock: 2 }]}
+          productName="Test Product"
+        />
       </CartCountProvider>,
     );
     expect(screen.getByText("Poco stock")).toBeInTheDocument();
@@ -52,7 +67,10 @@ describe("VariantSelector stock badge", () => {
     useSessionMock.mockReturnValue({ data: null, status: "unauthenticated" });
     render(
       <CartCountProvider>
-        <VariantSelector variants={[{ ...baseVariant, effectiveStock: 0 }]} />
+        <VariantSelector
+          variants={[{ ...baseVariant, effectiveStock: 0 }]}
+          productName="Test Product"
+        />
       </CartCountProvider>,
     );
     expect(screen.getByText("Agotado")).toBeInTheDocument();
@@ -67,6 +85,7 @@ describe("VariantSelector stock badge", () => {
       <CartCountProvider>
         <VariantSelector
           variants={[{ ...baseVariant, stockQuantity: 10, effectiveStock: 0 }]}
+          productName="Test Product"
         />
       </CartCountProvider>,
     );
@@ -86,7 +105,7 @@ describe("VariantSelector add-to-cart as guest", () => {
 
     render(
       <CartCountProvider>
-        <VariantSelector variants={[baseVariant]} />
+        <VariantSelector variants={[baseVariant]} productName="Test Product" />
       </CartCountProvider>,
     );
 
@@ -112,7 +131,7 @@ describe("VariantSelector add-to-cart / shared cart count", () => {
 
     render(
       <CartCountProvider>
-        <VariantSelector variants={[baseVariant]} />
+        <VariantSelector variants={[baseVariant]} productName="Test Product" />
         <CartCountReader />
       </CartCountProvider>,
     );

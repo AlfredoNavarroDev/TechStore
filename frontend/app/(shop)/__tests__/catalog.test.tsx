@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import CatalogPage from "../page";
 
 // T028 — estado vacío del catálogo (sin resultados de búsqueda/filtro).
@@ -29,6 +29,10 @@ describe("CatalogPage", () => {
     render(ui);
 
     expect(screen.getByTestId("empty-state")).toBeInTheDocument();
-    expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+    // ForYouSection arranca en su propio estado de carga (skeleton con <li>)
+    // mientras resuelve getForYouProducts — hay que esperar a que asiente en
+    // "sin recomendaciones" (no renderiza nada) antes de afirmar que el
+    // catálogo vacío no tiene ningún listitem.
+    await waitFor(() => expect(screen.queryByRole("listitem")).not.toBeInTheDocument());
   });
 });

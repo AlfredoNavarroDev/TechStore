@@ -61,9 +61,9 @@ describe("SiteHeader", () => {
     });
     renderHeader();
 
-    await userEvent.click(screen.getByRole("button", { name: /ana/i }));
+    expect(screen.getByRole("link", { name: /mis pedidos/i })).toHaveAttribute("href", "/orders");
 
-    expect(await screen.findByRole("menuitem", { name: /mis pedidos/i })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /ana/i }));
     expect(screen.queryByRole("menuitem", { name: /panel admin/i })).not.toBeInTheDocument();
   });
 
@@ -87,8 +87,8 @@ describe("SiteHeader", () => {
     });
     renderHeader();
 
+    expect(screen.getByRole("link", { name: /mis pedidos/i })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /ana/i }));
-    await screen.findByRole("menuitem", { name: /mis pedidos/i });
     expect(screen.queryByRole("menuitem", { name: /mis entregas/i })).not.toBeInTheDocument();
   });
 

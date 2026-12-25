@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { ActiveBadge } from "@/components/active-badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -27,6 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeletonRows } from "@/components/ui/table-skeleton";
 import {
   Sheet,
   SheetContent,
@@ -327,7 +329,7 @@ export default function AdminPromotionsPage() {
   }
 
   if (sessionStatus === "loading") {
-    return <p className="text-sm text-muted-foreground">Cargando...</p>;
+    return <Skeleton className="h-9 w-40" />;
   }
 
   if (sessionStatus !== "authenticated") {
@@ -532,21 +534,19 @@ export default function AdminPromotionsPage() {
         </Sheet>
       </div>
 
-      {isLoading && <p className="text-sm text-muted-foreground">Cargando promociones...</p>}
-
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {isEmpty && (
         <div
           data-testid="promotions-empty"
-          className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
+          className="liquid-glass rounded-xl border border-dashed border-border/80 bg-card/45 p-10 text-center text-sm text-muted-foreground"
         >
           No hay promociones registradas.
         </div>
       )}
 
-      {!isLoading && !error && !isEmpty && (
-        <div className="rounded-lg border border-border">
+      {!error && (isLoading || !isEmpty) && (
+        <div className="liquid-glass overflow-hidden rounded-xl border border-border/80 bg-card/45">
           <Table>
             <TableHeader>
               <TableRow>
@@ -559,6 +559,7 @@ export default function AdminPromotionsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {isLoading ? <TableSkeletonRows cols={6} /> : null}
               {list.map((promotion) => (
                 <TableRow key={promotion.id} data-testid="promotion-row">
                   <TableCell className="text-foreground">{promotion.name}</TableCell>

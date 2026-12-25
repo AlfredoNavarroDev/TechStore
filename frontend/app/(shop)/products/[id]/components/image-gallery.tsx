@@ -16,7 +16,7 @@ export function ImageGallery({
 
   if (images.length === 0) {
     return (
-      <div className="flex aspect-square w-full items-center justify-center rounded-lg bg-muted text-sm text-muted-foreground">
+      <div className="liquid-glass flex aspect-[4/3] w-full items-center justify-center rounded-xl border border-border/80 bg-card/45 text-sm text-muted-foreground">
         Sin fotos disponibles
       </div>
     );
@@ -25,20 +25,20 @@ export function ImageGallery({
   const active = images[selectedIndex] ?? images[0];
 
   return (
-    <div>
-      <div className="relative aspect-square w-full overflow-hidden rounded-lg bg-muted">
+    <div className="flex flex-col gap-3">
+      <div className="liquid-glass relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-border/80 bg-card/45">
         <Image
           src={active.url}
           alt={productName}
           fill
           priority
-          sizes="(min-width: 768px) 50vw, 100vw"
+          sizes="(min-width: 1024px) 55vw, 100vw"
           className="object-cover"
         />
       </div>
 
       {images.length > 1 && (
-        <div className="mt-3 flex gap-2">
+        <div className="grid grid-cols-4 gap-2">
           {images.map((image, index) => (
             <button
               key={image.id}
@@ -46,17 +46,17 @@ export function ImageGallery({
               onClick={() => setSelectedIndex(index)}
               aria-label={`Ver foto ${index + 1} de ${productName}`}
               aria-current={index === selectedIndex}
-              className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-md border-2 ${
+              className={`relative aspect-[4/3] overflow-hidden rounded-lg border-2 transition-colors ${
                 index === selectedIndex
                   ? "border-primary"
-                  : "border-transparent"
+                  : "border-border/80 hover:border-primary"
               }`}
             >
               <Image
                 src={image.url}
                 alt=""
                 fill
-                sizes="64px"
+                sizes="(min-width: 1024px) 14vw, 25vw"
                 className="object-cover"
               />
             </button>

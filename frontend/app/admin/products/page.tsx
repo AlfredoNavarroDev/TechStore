@@ -19,6 +19,7 @@ import {
   type ProductVariant,
 } from "@/lib/api-client";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getStockStatus, STOCK_BADGE_CLASS, STOCK_STATUS_LABEL } from "@/lib/stock-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeletonRows } from "@/components/ui/table-skeleton";
 import {
   Sheet,
   SheetContent,
@@ -814,7 +816,7 @@ export default function AdminProductsPage() {
   }
 
   if (sessionStatus === "loading") {
-    return <p className="text-sm text-muted-foreground">Cargando...</p>;
+    return <Skeleton className="h-9 w-40" />;
   }
 
   if (sessionStatus !== "authenticated") {
@@ -890,22 +892,20 @@ export default function AdminProductsPage() {
         </Sheet>
       </div>
 
-      {isLoading && <p className="text-sm text-muted-foreground">Cargando productos...</p>}
-
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {isEmpty && (
         <div
           data-testid="products-empty"
-          className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
+          className="liquid-glass rounded-xl border border-dashed border-border/80 bg-card/45 p-10 text-center text-sm text-muted-foreground"
         >
           No hay productos registrados.
         </div>
       )}
 
-      {!isLoading && !error && !isEmpty && (
+      {!error && (isLoading || !isEmpty) && (
         <>
-          <div className="rounded-lg border border-border">
+          <div className="liquid-glass overflow-hidden rounded-xl border border-border/80 bg-card/45">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -918,6 +918,7 @@ export default function AdminProductsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {isLoading ? <TableSkeletonRows cols={6} /> : null}
                 {products.map((product) => (
                   <TableRow key={product.id} data-testid="product-row">
                     <TableCell className="font-medium text-foreground">{product.name}</TableCell>
@@ -979,31 +980,33 @@ export default function AdminProductsPage() {
             </Table>
           </div>
 
-          <div className="flex items-center justify-between text-sm">
-            <p className="text-muted-foreground">
-              Página {page} de {totalPages} · {total} producto{total === 1 ? "" : "s"}
-            </p>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page <= 1}
-              >
-                Anterior
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page >= totalPages}
-              >
-                Siguiente
-              </Button>
+          {!isLoading && (
+            <div className="flex items-center justify-between text-sm">
+              <p className="text-muted-foreground">
+                Página {page} de {totalPages} · {total} producto{total === 1 ? "" : "s"}
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  disabled={page <= 1}
+                >
+                  Anterior
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={page >= totalPages}
+                >
+                  Siguiente
+                </Button>
+              </div>
             </div>
-          </div>
+          )}
         </>
       )}
 
@@ -1069,7 +1072,15 @@ export default function AdminProductsPage() {
               </Button>
             </div>
           ) : (
-            <p className="px-4 text-sm text-muted-foreground">Cargando producto...</p>
+            <div className="space-y-4 px-4">
+              <Skeleton className="h-9 w-full" />
+              <div className="grid grid-cols-2 gap-3">
+                <Skeleton className="h-9 w-full" />
+                <Skeleton className="h-9 w-full" />
+              </div>
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-9 w-32" />
+            </div>
           )}
         </SheetContent>
       </Sheet>

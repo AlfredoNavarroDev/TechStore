@@ -50,6 +50,12 @@
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-success-container: var(--success-container);
+  --color-on-success-container: var(--on-success-container);
+  --color-warning-container: var(--warning-container);
+  --color-on-warning-container: var(--on-warning-container);
 }
 
 :root {
@@ -59,7 +65,7 @@
   --card-foreground: oklch(0.141 0.005 285.823);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.546 0.215 262.9); /* blue-600 */
+  --primary: oklch(0.511 0.262 276.966); /* indigo-600 — Stitch light-primary #4F46E5 */
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.967 0.001 286.375);
   --secondary-foreground: oklch(0.21 0.006 285.885);
@@ -80,7 +86,7 @@
   --warning-foreground: oklch(0.985 0 0);
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.546 0.215 262.9); /* blue-600 */
+  --ring: oklch(0.511 0.262 276.966); /* indigo-600 */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -95,6 +101,12 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  --primary-container: oklch(0.951 0.022 275.5); /* indigo-50 #EEF2FF */
+  --on-primary-container: oklch(0.308 0.09 276); /* indigo-900 #312E81 */
+  --success-container: oklch(0.953 0.045 152); /* green-100 #DCFCE7 */
+  --on-success-container: oklch(0.313 0.08 152); /* green-900 #14532D */
+  --warning-container: oklch(0.953 0.045 95); /* amber-100 #FEF3C7 */
+  --on-warning-container: oklch(0.325 0.08 60); /* amber-900 #78350F */
 }
 
 .dark {
@@ -104,8 +116,8 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: oklch(0.21 0.006 285.885);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.623 0.188 259.8); /* blue-500 */
-  --primary-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.673 0.182 276.935); /* indigo-400 — Stitch dark-primary #818CF8 */
+  --primary-foreground: oklch(0.141 0.005 285.823);
   --secondary: oklch(0.274 0.006 286.033);
   --secondary-foreground: oklch(0.985 0 0);
   --muted: oklch(0.274 0.006 286.033);
@@ -123,7 +135,7 @@
   --warning-foreground: oklch(0.141 0.005 285.823);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.623 0.188 259.8); /* blue-500 */
+  --ring: oklch(0.673 0.182 276.935); /* indigo-400 */
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -137,6 +149,14 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+  --primary-container: oklch(0.308 0.09 276); /* indigo-900 #312E81 */
+  --on-primary-container: oklch(0.913 0.03 275.5); /* indigo-50 #E0E7FF */
+  /* success/warning containers mantienen el mismo tono saturado en claro y
+   * oscuro (igual que el mockup Stitch: no define variante dark para estos). */
+  --success-container: oklch(0.953 0.045 152);
+  --on-success-container: oklch(0.313 0.08 152);
+  --warning-container: oklch(0.953 0.045 95);
+  --on-warning-container: oklch(0.325 0.08 60);
 }
 
 @layer base {
@@ -160,4 +180,71 @@
   svg.lucide {
     stroke-width: 1.5;
   }
+}
+
+/* Auth shell — Stitch "Aurora UI" ambient canvas + liquid glass card, shared
+ * by /login, /register and /reset-password (components/auth-shell.tsx). */
+@keyframes aurora-drift-1 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.72; }
+  50% { transform: translate3d(8%, 6%, 0) scale(1.12); opacity: 0.92; }
+}
+@keyframes aurora-drift-2 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1.05); opacity: 0.65; }
+  50% { transform: translate3d(-9%, 8%, 0) scale(0.95); opacity: 0.88; }
+}
+@keyframes aurora-drift-3 {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.62; }
+  50% { transform: translate3d(6%, -7%, 0) scale(1.14); opacity: 0.85; }
+}
+@keyframes hero-fade-slide-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-hero {
+  animation: hero-fade-slide-up 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+.aurora-orb-1 {
+  background: radial-gradient(circle, oklch(0.511 0.262 276.966 / 52%) 0%, oklch(0.511 0.262 276.966 / 0%) 70%);
+  animation: aurora-drift-1 16s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.aurora-orb-2 {
+  background: radial-gradient(circle, oklch(0.6 0.09 220 / 44%) 0%, oklch(0.6 0.09 220 / 0%) 70%);
+  animation: aurora-drift-2 20s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.aurora-orb-3 {
+  background: radial-gradient(circle, oklch(0.55 0.22 303 / 45%) 0%, oklch(0.55 0.22 303 / 0%) 70%);
+  animation: aurora-drift-3 24s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.dark .aurora-orb-1 {
+  background: radial-gradient(circle, oklch(0.511 0.262 276.966 / 58%) 0%, oklch(0.511 0.262 276.966 / 0%) 70%);
+}
+.dark .aurora-orb-2 {
+  background: radial-gradient(circle, oklch(0.6 0.09 220 / 48%) 0%, oklch(0.6 0.09 220 / 0%) 70%);
+}
+.dark .aurora-orb-3 {
+  background: radial-gradient(circle, oklch(0.55 0.22 303 / 50%) 0%, oklch(0.55 0.22 303 / 0%) 70%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero, .aurora-orb-1, .aurora-orb-2, .aurora-orb-3 { animation: none !important; }
+}
+.liquid-glass {
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  box-shadow:
+    inset 0 1.5px 0 0 oklch(1 0 0 / 92%),
+    inset 0 -1px 0 0 oklch(1 0 0 / 35%),
+    0 14px 38px -10px oklch(0.511 0.262 276.966 / 14%),
+    0 4px 16px -4px oklch(0.15 0.02 260 / 8%);
+}
+.dark .liquid-glass {
+  box-shadow:
+    inset 0 1.5px 0 0 oklch(1 0 0 / 24%),
+    inset 0 -1px 0 0 oklch(1 0 0 / 6%),
+    0 18px 44px -10px oklch(0 0 0 / 65%);
+}
+.liquid-pill {
+  box-shadow: inset 0 1.5px 0 0 oklch(1 0 0 / 45%), 0 6px 18px -2px oklch(0.511 0.262 276.966 / 42%);
 }

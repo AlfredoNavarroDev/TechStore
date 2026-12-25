@@ -1,8 +1,16 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { CajitoMark } from "@/components/cajito";
 import { Separator } from "@/components/ui/separator";
+import { AUTH_SHELL_ROUTES } from "@/lib/auth-shell-routes";
 
 export function SiteFooter() {
+  const pathname = usePathname();
+  // /login, /register y /reset-password traen su propio footer (auth-shell.tsx).
+  if (AUTH_SHELL_ROUTES.includes(pathname)) return null;
+
   return (
     <footer className="border-t border-border">
       <div className="mx-auto w-full max-w-7xl px-6 py-8">
