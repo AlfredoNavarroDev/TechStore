@@ -8,13 +8,11 @@ const ALL_STATUSES: OrderStatus[] = [
   "PREPARING",
   "OUT_FOR_DELIVERY",
   "DELIVERED",
-  "READY_FOR_PICKUP",
-  "PICKED_UP",
   "CANCELLED",
 ];
 
 describe("ORDER_STATUS_LABEL", () => {
-  it("has a Spanish label for all 8 OrderStatus values", () => {
+  it("has a Spanish label for all 6 OrderStatus values", () => {
     for (const status of ALL_STATUSES) {
       expect(typeof ORDER_STATUS_LABEL[status]).toBe("string");
       expect(ORDER_STATUS_LABEL[status].length).toBeGreaterThan(0);
@@ -27,8 +25,6 @@ describe("ORDER_STATUS_LABEL", () => {
     expect(ORDER_STATUS_LABEL.PREPARING).toBe("En preparación");
     expect(ORDER_STATUS_LABEL.OUT_FOR_DELIVERY).toBe("En camino");
     expect(ORDER_STATUS_LABEL.DELIVERED).toBe("Entregado");
-    expect(ORDER_STATUS_LABEL.READY_FOR_PICKUP).toBe("Listo para retiro");
-    expect(ORDER_STATUS_LABEL.PICKED_UP).toBe("Retirado");
     expect(ORDER_STATUS_LABEL.CANCELLED).toBe("Cancelado");
   });
 });
@@ -37,25 +33,32 @@ describe("getOrderStatusBadgeProps", () => {
   it("marks PENDING_PAYMENT as warning", () => {
     expect(getOrderStatusBadgeProps("PENDING_PAYMENT")).toEqual({
       variant: "outline",
-      className: "text-warning border-warning/30",
+      className: "border-transparent bg-warning-container text-on-warning-container",
     });
   });
 
-  it("marks PAID, DELIVERED, and PICKED_UP as success", () => {
-    const expected = { variant: "outline", className: "text-success border-success/30" };
+  it("marks PAID and DELIVERED as success", () => {
+    const expected = {
+      variant: "outline",
+      className: "border-transparent bg-success-container text-on-success-container",
+    };
     expect(getOrderStatusBadgeProps("PAID")).toEqual(expected);
     expect(getOrderStatusBadgeProps("DELIVERED")).toEqual(expected);
-    expect(getOrderStatusBadgeProps("PICKED_UP")).toEqual(expected);
   });
 
-  it("keeps PREPARING, OUT_FOR_DELIVERY, and READY_FOR_PICKUP neutral", () => {
-    const expected = { variant: "secondary" };
+  it("marks PREPARING and OUT_FOR_DELIVERY as primary (en curso)", () => {
+    const expected = {
+      variant: "outline",
+      className: "border-transparent bg-primary-container text-on-primary-container",
+    };
     expect(getOrderStatusBadgeProps("PREPARING")).toEqual(expected);
     expect(getOrderStatusBadgeProps("OUT_FOR_DELIVERY")).toEqual(expected);
-    expect(getOrderStatusBadgeProps("READY_FOR_PICKUP")).toEqual(expected);
   });
 
   it("keeps CANCELLED destructive", () => {
-    expect(getOrderStatusBadgeProps("CANCELLED")).toEqual({ variant: "destructive" });
+    expect(getOrderStatusBadgeProps("CANCELLED")).toEqual({
+      variant: "outline",
+      className: "border-transparent bg-destructive/10 text-destructive",
+    });
   });
 });

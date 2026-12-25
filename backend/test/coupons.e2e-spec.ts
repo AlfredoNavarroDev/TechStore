@@ -15,11 +15,7 @@ import {
 } from '../src/coupons/entities/coupon.entity';
 import { CouponRedemption } from '../src/coupons/entities/coupon-redemption.entity';
 import { Cart, CartStatus } from '../src/cart/entities/cart.entity';
-import {
-  Order,
-  OrderStatus,
-  FulfillmentType,
-} from '../src/orders/entities/order.entity';
+import { Order, OrderStatus } from '../src/orders/entities/order.entity';
 
 interface TokenPairBody {
   accessToken: string;
@@ -209,8 +205,6 @@ describe('Coupons (e2e)', () => {
           orderRepo.create({
             userId,
             cartId: cart.id,
-            fulfillmentType: FulfillmentType.DELIVERY,
-            pickupLocationId: null,
             deliveryFeeCents: 1000,
             deliveryFormattedAddress: 'Av. Siempre Viva 742, Lima',
             deliveryLatitude: '-12.0464000',

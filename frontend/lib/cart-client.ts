@@ -19,6 +19,10 @@ export interface CartView {
   subtotalCents: number;
   couponCode: string | null;
   discountCents: number;
+  deliveryFeeCents: number;
+  totalCents: number;
+  baseCents: number;
+  igvCents: number;
 }
 
 // Autenticado (Bearer) o invitado (header X-Guest-Cart-Id, carrito en Redis —

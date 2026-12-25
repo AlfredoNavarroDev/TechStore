@@ -150,6 +150,64 @@ describe('Inventory - Categories admin CRUD (e2e)', () => {
     expect(auditRows.length).toBe(1);
   });
 
+  it('PATCH /api/v1/categories/:id queda auditado con el diff from/to y GET /audit-log lo muestra legible', async () => {
+    const admin = await registerUser();
+    const adminToken = await setRoleAndLogin(
+      admin.email,
+      admin.userId,
+      'ADMIN',
+    );
+    const slug = `diff-target-${Date.now()}`;
+    const createRes = await request(app.getHttpServer())
+      .post('/api/v1/categories')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: `Original ${slug}`, slug })
+      .expect(201);
+    const categoryId = (createRes.body as { id: string }).id;
+
+    await request(app.getHttpServer())
+      .patch(`/api/v1/categories/${categoryId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: `Renombrada ${slug}` })
+      .expect(200);
+
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/audit-log')
+      .query({ entityType: 'Category', entityId: categoryId })
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    const body = res.body as {
+      items: Array<{
+        operation: string;
+        actor: { id: string; name: string; email: string } | null;
+        entityLabel: string;
+        metadata: Record<string, { from: unknown; to: unknown }> | null;
+        changes: Array<{
+          field: string;
+          label: string;
+          from: unknown;
+          to: unknown;
+        }> | null;
+      }>;
+    };
+
+    const updateRow = body.items.find((item) => item.operation === 'UPDATE');
+    expect(updateRow).toBeDefined();
+    expect(updateRow!.actor?.id).toBe(admin.userId);
+    expect(updateRow!.entityLabel).toBe(`Renombrada ${slug}`);
+    expect(updateRow!.metadata?.name).toEqual({
+      from: `Original ${slug}`,
+      to: `Renombrada ${slug}`,
+    });
+    expect(updateRow!.changes).toContainEqual({
+      field: 'name',
+      label: 'Nombre',
+      from: `Original ${slug}`,
+      to: `Renombrada ${slug}`,
+    });
+  });
+
   it('POST /api/v1/categories con slug duplicado → 409 DUPLICATE_RESOURCE', async () => {
     const user = await registerUser();
     const adminToken = await setRoleAndLogin(user.email, user.userId, 'ADMIN');

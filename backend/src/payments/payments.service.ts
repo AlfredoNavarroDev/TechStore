@@ -3,11 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, In, QueryFailedError } from 'typeorm';
 import Stripe from 'stripe';
-import {
-  Order,
-  OrderStatus,
-  FulfillmentType,
-} from '../orders/entities/order.entity';
+import { Order, OrderStatus } from '../orders/entities/order.entity';
 import { OrderItem } from '../orders/entities/order-item.entity';
 import { Payment, PaymentStatus } from './entities/payment.entity';
 import { CartItem } from '../cart/entities/cart-item.entity';
@@ -109,8 +105,6 @@ export class PaymentsService {
       order = await queryRunner.manager.getRepository(Order).save({
         userId,
         cartId,
-        fulfillmentType: metadata.fulfillmentType as FulfillmentType,
-        pickupLocationId: metadata.pickupLocationId || null,
         deliveryFeeCents,
         deliveryFormattedAddress: metadata.deliveryFormattedAddress || null,
         deliveryLatitude: metadata.deliveryLatitude || null,

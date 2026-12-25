@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { MapPin, Phone, CheckCircle2 } from "lucide-react";
 import { useSession } from "next-auth/react";
 import {
   getOrders,
@@ -9,9 +10,26 @@ import {
   type OrderView,
 } from "@/lib/api-client";
 import { ORDER_STATUS_LABEL, getOrderStatusBadgeProps } from "@/lib/order-status";
-import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
+function DeliverySkeleton() {
+  return (
+    <div className="mx-auto w-full max-w-7xl px-6 py-10">
+      <div className="flex flex-col gap-1">
+        <Skeleton className="h-7 w-56" />
+        <Skeleton className="h-4 w-80" />
+      </div>
+      <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <Skeleton key={i} className="h-56 w-full rounded-2xl" />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 // T081 — panel DELIVERY: lista de pedidos asignados + actualizar estado
 // (US5). Mismo patrón de auth client-side que admin/categories/page.tsx
@@ -79,21 +97,17 @@ export default function DeliveryPage() {
   }
 
   if (sessionStatus === "loading") {
-    return (
-      <div className="mx-auto w-full max-w-3xl px-6 py-10">
-        <p className="text-sm text-muted-foreground">Cargando...</p>
-      </div>
-    );
+    return <DeliverySkeleton />;
   }
 
   if (sessionStatus !== "authenticated") {
     return (
-      <div className="mx-auto w-full max-w-3xl px-6 py-10">
+      <div className="mx-auto w-full max-w-7xl px-6 py-10">
         <h1 className="text-2xl font-semibold text-foreground">Reparto</h1>
         <p className="mt-4 text-sm text-muted-foreground">
           Inicia sesión para ver tus pedidos asignados.
         </p>
-        <Button asChild className="mt-4">
+        <Button asChild className="liquid-pill mt-4 rounded-full">
           <Link href="/api/auth/signin">Iniciar sesión</Link>
         </Button>
       </div>
@@ -102,7 +116,7 @@ export default function DeliveryPage() {
 
   if (!isDelivery) {
     return (
-      <div className="mx-auto w-full max-w-3xl px-6 py-10">
+      <div className="mx-auto w-full max-w-7xl px-6 py-10">
         <h1 className="text-2xl font-semibold text-foreground">Reparto</h1>
         <p className="mt-4 text-sm text-destructive">
           Acceso denegado: esta vista es solo para repartidores.
@@ -115,13 +129,20 @@ export default function DeliveryPage() {
   const isEmpty = !isLoading && !error && list.length === 0;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-6 py-10">
-      <h1 className="text-2xl font-semibold text-foreground">
-        Pedidos asignados
-      </h1>
+    <div className="mx-auto w-full max-w-7xl px-6 py-10">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold text-foreground">Mis entregas asignadas</h1>
+        <p className="text-sm text-muted-foreground">
+          Gestiona tus pedidos en ruta y confirma la entrega al cliente.
+        </p>
+      </div>
 
       {isLoading && (
-        <p className="mt-8 text-sm text-muted-foreground">Cargando pedidos...</p>
+        <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-56 w-full rounded-2xl" />
+          ))}
+        </div>
       )}
 
       {error && <p className="mt-4 text-sm text-destructive">{error}</p>}
@@ -136,80 +157,91 @@ export default function DeliveryPage() {
       )}
 
       {!isLoading && !error && !isEmpty && (
-        <div className="mt-8 flex flex-col gap-4">
+        <div className="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
           {list.map((order) => {
             const canDeliver = order.status === "OUT_FOR_DELIVERY";
             const isUpdating = updatingId === order.id;
             return (
-              <Card key={order.id} data-testid="delivery-order-row">
-                <CardContent>
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="font-medium text-foreground">
-                        Pedido #{order.id.slice(0, 8)}
-                      </p>
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {formatDate(order.createdAt)}
-                      </p>
+              <article
+                key={order.id}
+                data-testid="delivery-order-row"
+                className="liquid-glass flex flex-col justify-between gap-4 rounded-2xl border border-border/80 bg-card/45 p-6"
+              >
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex flex-col gap-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-base tabular-nums text-foreground">
+                          #{order.id.slice(0, 8)}
+                        </span>
+                        <Badge {...getOrderStatusBadgeProps(order.status)} className={cn("rounded-full", getOrderStatusBadgeProps(order.status).className)}>
+                          {ORDER_STATUS_LABEL[order.status] ?? order.status}
+                        </Badge>
+                      </div>
+                      <span className="text-sm text-muted-foreground">{formatDate(order.createdAt)}</span>
                     </div>
-                    <Badge {...getOrderStatusBadgeProps(order.status)}>
-                      {ORDER_STATUS_LABEL[order.status] ?? order.status}
-                    </Badge>
+                    <span className="font-mono text-base font-semibold tabular-nums text-primary">
+                      S/ {(order.totalCents / 100).toFixed(2)}
+                    </span>
                   </div>
 
-                  <div className="mt-3 rounded-md bg-muted p-4 text-sm">
-                    <p className="font-medium text-foreground">{order.customerName}</p>
-                    {order.customerPhone && (
-                      <a
-                        href={`tel:${order.customerPhone}`}
-                        className="text-muted-foreground underline"
-                      >
-                        {order.customerPhone}
-                      </a>
-                    )}
+                  <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-card/60 p-4">
                     {order.deliveryFormattedAddress && (
-                      <p className="mt-2 text-muted-foreground">
-                        Entregar en: {order.deliveryFormattedAddress}
-                      </p>
+                      <div className="flex items-start gap-2">
+                        <MapPin className="mt-0.5 h-[18px] w-[18px] shrink-0 text-primary" />
+                        <span className="text-sm text-foreground">{order.deliveryFormattedAddress}</span>
+                      </div>
                     )}
+                    <div className="flex items-center gap-2 border-t border-border/40 pt-2">
+                      <Phone className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <span className="text-sm text-foreground">
+                        {order.customerName}
+                        {order.customerPhone && (
+                          <>
+                            {" · "}
+                            <a href={`tel:${order.customerPhone}`} className="font-mono tabular-nums underline">
+                              {order.customerPhone}
+                            </a>
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  </div>
 
-                    {order.items?.length > 0 && (
-                      <ul className="mt-3 divide-y divide-border">
+                  {order.items?.length > 0 && (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-sm text-muted-foreground">Ítems del pedido ({order.items.length})</span>
+                      <ul className="flex flex-col gap-1 text-sm text-foreground">
                         {order.items.map((item) => (
-                          <li
-                            key={item.id}
-                            className="flex items-center justify-between gap-4 py-2"
-                          >
-                            <span className="text-foreground">
-                              {item.productName} × {item.quantity}
+                          <li key={item.id} className="flex items-center justify-between gap-2">
+                            <span>
+                              {item.quantity}× {item.productName}
                             </span>
-                            <span className="font-mono text-muted-foreground">
+                            <span className="font-mono tabular-nums text-muted-foreground">
                               S/ {((item.unitPriceCents * item.quantity) / 100).toFixed(2)}
                             </span>
                           </li>
                         ))}
                       </ul>
-                    )}
-
-                    <div className="mt-3 flex justify-between border-t border-border pt-2 font-semibold text-foreground">
-                      <span>Total</span>
-                      <span className="font-mono">S/ {(order.totalCents / 100).toFixed(2)}</span>
                     </div>
-                  </div>
+                  )}
+                </div>
 
-                  {canDeliver && (
-                    <Button
+                {canDeliver && (
+                  <div className="flex justify-end border-t border-border/50 pt-3">
+                    <button
                       type="button"
                       data-testid="delivery-mark-delivered"
                       onClick={() => handleMarkDelivered(order.id)}
                       disabled={isUpdating}
-                      className="mt-4"
+                      className="liquid-pill inline-flex items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-50"
                     >
+                      <CheckCircle2 className="h-[18px] w-[18px]" />
                       {isUpdating ? "Actualizando..." : "Marcar como entregado"}
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
+                    </button>
+                  </div>
+                )}
+              </article>
             );
           })}
         </div>

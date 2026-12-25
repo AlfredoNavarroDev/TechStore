@@ -9,11 +9,7 @@ import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 import { AppModule } from './../src/app.module';
 import { GlobalExceptionFilter } from '../src/common/filters/global-exception.filter';
-import {
-  Order,
-  OrderStatus,
-  FulfillmentType,
-} from '../src/orders/entities/order.entity';
+import { Order, OrderStatus } from '../src/orders/entities/order.entity';
 import { Cart, CartStatus } from '../src/cart/entities/cart.entity';
 
 interface TokenPairBody {
@@ -130,8 +126,6 @@ describe('Orders (e2e)', () => {
       orderRepo.create({
         userId: params.userId,
         cartId: cart.id,
-        fulfillmentType: FulfillmentType.DELIVERY,
-        pickupLocationId: null,
         deliveryFeeCents: 500,
         deliveryFormattedAddress: 'Av. Siempre Viva 742, Lima',
         deliveryLatitude: '-12.0464000',

@@ -10,16 +10,9 @@ import {
 } from 'typeorm';
 import { User } from '../../users/entities/user.entity';
 import { Cart } from '../../cart/entities/cart.entity';
-import { PickupLocation } from '../../pickup-locations/entities/pickup-location.entity';
-
-export enum FulfillmentType {
-  DELIVERY = 'DELIVERY',
-  PICKUP = 'PICKUP',
-}
 
 // Máquina de estados (data-model.md §Order):
-// PENDING_PAYMENT → PAID → PREPARING → (DELIVERY: OUT_FOR_DELIVERY → DELIVERED)
-//                                       (PICKUP: READY_FOR_PICKUP → PICKED_UP)
+// PENDING_PAYMENT → PAID → PREPARING → OUT_FOR_DELIVERY → DELIVERED
 // PENDING_PAYMENT → CANCELLED
 export enum OrderStatus {
   PENDING_PAYMENT = 'PENDING_PAYMENT',
@@ -27,13 +20,11 @@ export enum OrderStatus {
   PREPARING = 'PREPARING',
   OUT_FOR_DELIVERY = 'OUT_FOR_DELIVERY',
   DELIVERED = 'DELIVERED',
-  READY_FOR_PICKUP = 'READY_FOR_PICKUP',
-  PICKED_UP = 'PICKED_UP',
   CANCELLED = 'CANCELLED',
 }
 
-// T045 — pedido (data-model.md §Order). Registro financiero: FKs a User/Cart/
-// PickupLocation son RESTRICT (data-model.md §Estrategia ON DELETE).
+// T045 — pedido (data-model.md §Order). Registro financiero: FK a User/Cart
+// son RESTRICT (data-model.md §Estrategia ON DELETE).
 @Entity('order')
 export class Order {
   @PrimaryGeneratedColumn('uuid')
@@ -53,22 +44,6 @@ export class Order {
   @ManyToOne(() => Cart, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'cart_id' })
   cart: Cart;
-
-  @Column({
-    type: 'enum',
-    enum: FulfillmentType,
-    enumName: 'fulfillment_type',
-    name: 'fulfillment_type',
-  })
-  fulfillmentType: FulfillmentType;
-
-  @Column({ type: 'uuid', name: 'pickup_location_id', nullable: true })
-  @Index('idx_order_pickup_location')
-  pickupLocationId: string | null;
-
-  @ManyToOne(() => PickupLocation, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'pickup_location_id' })
-  pickupLocation: PickupLocation | null;
 
   @Column({ type: 'integer', name: 'delivery_fee_cents', default: 0 })
   deliveryFeeCents: number;

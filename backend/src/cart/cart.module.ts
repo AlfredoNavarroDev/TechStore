@@ -5,6 +5,7 @@ import { CartItem } from './entities/cart-item.entity';
 import { StockHold } from './entities/stock-hold.entity';
 import { ProductVariant } from '../products/entities/product-variant.entity';
 import { ProductEffectiveStockView } from '../products/entities/product-effective-stock.view';
+import { ProductEffectivePriceView } from '../products/entities/product-effective-price.view';
 import { CartService } from './cart.service';
 import { CartController } from './cart.controller';
 import { CartCouponController } from './coupon.controller';
@@ -22,6 +23,7 @@ import { RecommendationsModule } from '../recommendations/recommendations.module
       StockHold,
       ProductVariant,
       ProductEffectiveStockView,
+      ProductEffectivePriceView,
     ]),
     PaymentsModule,
     CouponsModule,

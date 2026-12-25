@@ -9,13 +9,8 @@ import { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 import { AppModule } from './../src/app.module';
 import { GlobalExceptionFilter } from '../src/common/filters/global-exception.filter';
-import {
-  Order,
-  OrderStatus,
-  FulfillmentType,
-} from '../src/orders/entities/order.entity';
+import { Order, OrderStatus } from '../src/orders/entities/order.entity';
 import { Cart, CartStatus } from '../src/cart/entities/cart.entity';
-import { PickupLocation } from '../src/pickup-locations/entities/pickup-location.entity';
 
 interface TokenPairBody {
   accessToken: string;
@@ -33,7 +28,6 @@ interface OrderBody {
   userId: string;
   assignedDeliveryUserId: string | null;
   status: string;
-  fulfillmentType: string;
 }
 
 const PASSWORD = 'Str0ngPass!';
@@ -48,9 +42,9 @@ jest.setTimeout(30_000);
 /**
  * T077/T078/T079 (US5, FR-017/018/022): asignación de repartidor y
  * transición de estado de pedidos. DELIVERY solo puede hacer
- * OUT_FOR_DELIVERY→DELIVERED en pedidos propios de tipo DELIVERY — cualquier
- * otro intento (pedido no asignado, tipo PICKUP, transición inválida)
- * → OrderAccessDeniedException (Principio III — rojo antes de implementar).
+ * OUT_FOR_DELIVERY→DELIVERED en pedidos propios — cualquier otro intento
+ * (pedido no asignado, transición inválida) → OrderAccessDeniedException
+ * (Principio III — rojo antes de implementar).
  */
 describe('Delivery — assign & status (e2e)', () => {
   let app: INestApplication<App>;
@@ -120,45 +114,25 @@ describe('Delivery — assign & status (e2e)', () => {
     return (res.body as TokenPairBody).accessToken;
   }
 
-  async function seedPickupLocation(): Promise<PickupLocation> {
-    const repo = dataSource.getRepository(PickupLocation);
-    return repo.save(
-      repo.create({
-        name: `Sucursal ${Date.now()}`,
-        address: 'Av. Test 123',
-        active: true,
-      }),
-    );
-  }
-
   async function seedOrder(params: {
     userId: string;
     status?: OrderStatus;
     assignedDeliveryUserId?: string | null;
-    fulfillmentType?: FulfillmentType;
-    pickupLocationId?: string | null;
   }): Promise<Order> {
     const cartRepo = dataSource.getRepository(Cart);
     const cart = await cartRepo.save(
       cartRepo.create({ userId: params.userId, status: CartStatus.ACTIVE }),
     );
 
-    const fulfillmentType = params.fulfillmentType ?? FulfillmentType.DELIVERY;
-    const isPickup = fulfillmentType === FulfillmentType.PICKUP;
-
     const orderRepo = dataSource.getRepository(Order);
     return orderRepo.save(
       orderRepo.create({
         userId: params.userId,
         cartId: cart.id,
-        fulfillmentType,
-        pickupLocationId: isPickup ? (params.pickupLocationId ?? null) : null,
-        deliveryFeeCents: isPickup ? 0 : 500,
-        deliveryFormattedAddress: isPickup
-          ? null
-          : 'Av. Siempre Viva 742, Lima',
-        deliveryLatitude: isPickup ? null : '-12.0464000',
-        deliveryLongitude: isPickup ? null : '-77.0428000',
+        deliveryFeeCents: 500,
+        deliveryFormattedAddress: 'Av. Siempre Viva 742, Lima',
+        deliveryLatitude: '-12.0464000',
+        deliveryLongitude: '-77.0428000',
         assignedDeliveryUserId: params.assignedDeliveryUserId ?? null,
         couponCode: null,
         discountCents: 0,
@@ -263,7 +237,6 @@ describe('Delivery — assign & status (e2e)', () => {
       userId: customer.userId,
       status: OrderStatus.OUT_FOR_DELIVERY,
       assignedDeliveryUserId: delivery.userId,
-      fulfillmentType: FulfillmentType.DELIVERY,
     });
 
     const res = await request(app.getHttpServer())
@@ -287,7 +260,6 @@ describe('Delivery — assign & status (e2e)', () => {
       userId: customer.userId,
       status: OrderStatus.OUT_FOR_DELIVERY,
       assignedDeliveryUserId: null, // no asignado
-      fulfillmentType: FulfillmentType.DELIVERY,
     });
 
     const res = await request(app.getHttpServer())
@@ -318,39 +290,12 @@ describe('Delivery — assign & status (e2e)', () => {
       userId: customer.userId,
       status: OrderStatus.OUT_FOR_DELIVERY,
       assignedDeliveryUserId: otherDelivery.userId,
-      fulfillmentType: FulfillmentType.DELIVERY,
     });
 
     const res = await request(app.getHttpServer())
       .patch(`/api/v1/orders/${order.id}/status`)
       .set('Authorization', `Bearer ${deliveryToken}`)
       .send({ status: OrderStatus.DELIVERED })
-      .expect(403);
-
-    expect((res.body as BusinessErrorBody).code).toBe('ORDER_ACCESS_DENIED');
-  });
-
-  it('PATCH /orders/:id/status: DELIVERY intenta actualizar un pedido de tipo PICKUP (aunque figure "asignado") → 403 ORDER_ACCESS_DENIED', async () => {
-    const customer = await registerUser();
-    const delivery = await registerUser();
-    const deliveryToken = await setRoleAndLogin(
-      delivery.email,
-      delivery.userId,
-      'DELIVERY',
-    );
-    const pickupLocation = await seedPickupLocation();
-    const order = await seedOrder({
-      userId: customer.userId,
-      status: OrderStatus.READY_FOR_PICKUP,
-      assignedDeliveryUserId: delivery.userId,
-      fulfillmentType: FulfillmentType.PICKUP,
-      pickupLocationId: pickupLocation.id,
-    });
-
-    const res = await request(app.getHttpServer())
-      .patch(`/api/v1/orders/${order.id}/status`)
-      .set('Authorization', `Bearer ${deliveryToken}`)
-      .send({ status: OrderStatus.PICKED_UP })
       .expect(403);
 
     expect((res.body as BusinessErrorBody).code).toBe('ORDER_ACCESS_DENIED');
@@ -368,7 +313,6 @@ describe('Delivery — assign & status (e2e)', () => {
       userId: customer.userId,
       status: OrderStatus.PREPARING,
       assignedDeliveryUserId: delivery.userId,
-      fulfillmentType: FulfillmentType.DELIVERY,
     });
 
     const res = await request(app.getHttpServer())

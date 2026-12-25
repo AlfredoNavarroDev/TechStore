@@ -54,8 +54,7 @@ const AMPLE_STOCK_VARIANT_ID = 'a3f1c8e2-3333-4a33-8a33-000000000003'; // Mouse 
 const uniqueEmail = () =>
   `test-${Date.now()}-${Math.random().toString(36).slice(2)}@techstore.test`;
 
-const deliveryBody = (fulfillmentType: 'DELIVERY' = 'DELIVERY') => ({
-  fulfillmentType,
+const deliveryBody = () => ({
   deliveryAddress: {
     formattedAddress: 'Av. Siempre Viva 742, Lima',
     latitude: -12.0464,
@@ -337,7 +336,6 @@ describe('Checkout (e2e)', () => {
       metadata: {
         cartId: cart.id,
         userId,
-        fulfillmentType: 'DELIVERY',
         deliveryFormattedAddress: 'Av. Siempre Viva 742, Lima',
       },
     } as unknown as Stripe.Checkout.Session;
@@ -396,7 +394,6 @@ describe('Checkout (e2e)', () => {
       metadata: {
         cartId: cart.id,
         userId,
-        fulfillmentType: 'DELIVERY',
         deliveryFormattedAddress: 'Av. Siempre Viva 742, Lima',
       },
     } as unknown as Stripe.Checkout.Session;
@@ -500,7 +497,6 @@ describe('Checkout (e2e)', () => {
       metadata: {
         cartId: buyerCart.id,
         userId: buyerId,
-        fulfillmentType: 'DELIVERY',
         deliveryFormattedAddress: 'Av. Siempre Viva 742, Lima',
       },
     } as unknown as Stripe.Checkout.Session;

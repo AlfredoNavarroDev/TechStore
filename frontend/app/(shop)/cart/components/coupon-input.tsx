@@ -50,36 +50,33 @@ export default function CouponInput({ cart, accessToken, onCartChange }: CouponI
 
   if (cart.couponCode) {
     return (
-      <div className="mt-6 flex items-center justify-between rounded-md border border-input px-4 py-3">
-        <div>
-          <p className="text-sm font-medium text-foreground">
-            Cupón aplicado: {cart.couponCode}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground font-mono">
-            Descuento: S/ {(cart.discountCents / 100).toFixed(2)}
-          </p>
+      <div className="flex flex-col gap-2 border-t border-border/60 pt-4">
+        <div className="flex items-center justify-between gap-2">
+          <span className="inline-flex w-fit items-center gap-1 rounded-sm bg-success-container px-1.5 py-0.5 text-xs text-on-success-container">
+            Cupón {cart.couponCode} aplicado (-S/ {(cart.discountCents / 100).toFixed(2)})
+          </span>
+          <Button
+            type="button"
+            variant="link"
+            data-testid="coupon-remove"
+            onClick={handleRemove}
+            disabled={isSubmitting}
+            className="h-auto p-0 text-destructive"
+          >
+            Quitar
+          </Button>
         </div>
-        <Button
-          type="button"
-          variant="link"
-          data-testid="coupon-remove"
-          onClick={handleRemove}
-          disabled={isSubmitting}
-          className="text-destructive"
-        >
-          Quitar cupón
-        </Button>
-        {error && <p className="mt-1 text-sm text-destructive">{error}</p>}
+        {error && <p className="text-sm text-destructive">{error}</p>}
       </div>
     );
   }
 
   return (
-    <div className="mt-6">
-      <label htmlFor="coupon-code" className="block text-sm font-medium text-foreground">
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor="coupon-code" className="text-sm font-medium text-foreground">
         Código de cupón
       </label>
-      <div className="mt-2 flex gap-2">
+      <div className="flex gap-2">
         <Input
           id="coupon-code"
           type="text"
@@ -87,19 +84,20 @@ export default function CouponInput({ cart, accessToken, onCartChange }: CouponI
           value={code}
           onChange={(e) => setCode(e.target.value)}
           disabled={isSubmitting}
-          placeholder="Ingresa tu código"
-          className="flex-1"
+          placeholder="TECH10"
+          className="flex-1 rounded-xl bg-card/75 font-mono uppercase"
         />
         <Button
           type="button"
           data-testid="coupon-apply"
           onClick={handleApply}
           disabled={isSubmitting || !code.trim()}
+          className="rounded-full border border-primary bg-primary-container text-on-primary-container hover:opacity-90"
         >
           Aplicar
         </Button>
       </div>
-      {error && <p className="mt-2 text-sm text-destructive">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { Cart, CartStatus } from './entities/cart.entity';
 import { CartItem } from './entities/cart-item.entity';
 import { ProductVariant } from '../products/entities/product-variant.entity';
 import { ProductEffectiveStockView } from '../products/entities/product-effective-stock.view';
+import { ProductEffectivePriceView } from '../products/entities/product-effective-price.view';
 import { RedisService } from '../cache/redis.service';
 import {
   CartEmptyException,
@@ -14,6 +15,8 @@ import {
 import { CouponsService } from '../coupons/coupons.service';
 import { RecommendationsService } from '../recommendations/recommendations.service';
 import { Product } from '../products/entities/product.entity';
+import { splitIgv } from '../common/igv';
+import { DELIVERY_FEE_CENTS } from '../common/delivery';
 
 // Carrito de invitado en Redis (research.md §3, "alcance de Redis") — TTL de
 // sesión, no los 15 min de StockHold (eso es solo en checkout, autenticado).
@@ -45,6 +48,10 @@ export interface CartView {
   subtotalCents: number;
   couponCode: string | null;
   discountCents: number;
+  deliveryFeeCents: number;
+  totalCents: number;
+  baseCents: number;
+  igvCents: number;
 }
 
 @Injectable()
@@ -58,6 +65,8 @@ export class CartService {
     private readonly variantRepository: Repository<ProductVariant>,
     @InjectRepository(ProductEffectiveStockView)
     private readonly effectiveStockRepository: Repository<ProductEffectiveStockView>,
+    @InjectRepository(ProductEffectivePriceView)
+    private readonly effectivePriceRepository: Repository<ProductEffectivePriceView>,
     private readonly redis: RedisService,
     private readonly couponsService: CouponsService,
     private readonly recommendations: RecommendationsService,
@@ -327,6 +336,13 @@ export class CartService {
       }
     }
 
+    const { baseCents, igvCents } = splitIgv(subtotalCents - discountCents);
+    // Checkout actual es solo DELIVERY (T059, checkout/page.tsx) — mismo cargo
+    // fijo que cobra checkout.service.ts, para que el carrito anticipe el
+    // total real que Stripe va a cobrar.
+    const deliveryFeeCents = DELIVERY_FEE_CENTS;
+    const totalCents = subtotalCents - discountCents + deliveryFeeCents;
+
     return {
       id: cart.id,
       guest: false,
@@ -334,6 +350,10 @@ export class CartService {
       subtotalCents,
       couponCode,
       discountCents,
+      deliveryFeeCents,
+      totalCents,
+      baseCents,
+      igvCents,
     };
   }
 
@@ -348,18 +368,26 @@ export class CartService {
         quantity: i.quantity,
       })),
     );
+    const subtotalCents = views.reduce(
+      (sum, item) => sum + item.unitPriceCents * item.quantity,
+      0,
+    );
+    const { baseCents, igvCents } = splitIgv(subtotalCents);
+    const deliveryFeeCents = DELIVERY_FEE_CENTS;
+
     return {
       id: guestCartId,
       guest: true,
       items: views,
-      subtotalCents: views.reduce(
-        (sum, item) => sum + item.unitPriceCents * item.quantity,
-        0,
-      ),
+      subtotalCents,
       // Cupones son solo para carrito autenticado (checkout siempre requiere
       // cuenta, FR-021) — el invitado nunca tiene uno que mostrar.
       couponCode: null,
       discountCents: 0,
+      deliveryFeeCents,
+      totalCents: subtotalCents + deliveryFeeCents,
+      baseCents,
+      igvCents,
     };
   }
 
@@ -376,8 +404,12 @@ export class CartService {
     const stocks = await this.effectiveStockRepository.find({
       where: { productVariantId: In(variantIds) },
     });
+    const prices = await this.effectivePriceRepository.find({
+      where: { productVariantId: In(variantIds) },
+    });
     const variantById = new Map(variants.map((v) => [v.id, v]));
     const stockById = new Map(stocks.map((s) => [s.productVariantId, s]));
+    const priceById = new Map(prices.map((p) => [p.productVariantId, p]));
 
     return items
       .map((item) => {
@@ -387,7 +419,9 @@ export class CartService {
           id: item.id,
           productVariantId: item.productVariantId,
           quantity: item.quantity,
-          unitPriceCents: variant.priceCents,
+          unitPriceCents:
+            priceById.get(item.productVariantId)?.effectivePriceCents ??
+            variant.priceCents,
           productName: variant.product.name,
           effectiveStock:
             stockById.get(item.productVariantId)?.effectiveStock ??

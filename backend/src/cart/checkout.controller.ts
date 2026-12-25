@@ -30,8 +30,6 @@ export class CheckoutController {
     const frontendOrigin = this.config.get<string>('CORS_ORIGIN');
     return this.checkoutService.checkout({
       userId: user.sub,
-      fulfillmentType: dto.fulfillmentType,
-      pickupLocationId: dto.pickupLocationId,
       deliveryAddress: dto.deliveryAddress,
       successUrl: `${frontendOrigin}/orders/confirmation?session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${frontendOrigin}/cart`,

@@ -8,25 +8,18 @@ import { CartItem } from './entities/cart-item.entity';
 import { StockHold } from './entities/stock-hold.entity';
 import { ProductVariant } from '../products/entities/product-variant.entity';
 import { ProductEffectivePriceView } from '../products/entities/product-effective-price.view';
-import { FulfillmentType } from '../orders/entities/order.entity';
 import { StripeService } from '../payments/stripe.service';
 import { CouponsService } from '../coupons/coupons.service';
 import {
   CartEmptyException,
   DeliveryAddressRequiredException,
   InsufficientStockException,
-  InvalidFulfillmentException,
   PaymentFailedException,
 } from '../common/exceptions/domain-exceptions';
-
-// Tarifa fija de delivery (Assumptions del spec — no varía por distancia/peso).
-// Sin monto exacto en el spec; valor por defecto razonable a escala de portafolio.
-const DELIVERY_FEE_CENTS = 1000; // S/ 10.00
+import { DELIVERY_FEE_CENTS } from '../common/delivery';
 
 export interface CheckoutInput {
   userId: string;
-  fulfillmentType: FulfillmentType;
-  pickupLocationId?: string;
   deliveryAddress?: {
     formattedAddress: string;
     latitude: number;
@@ -57,7 +50,9 @@ export class CheckoutService {
   ) {}
 
   async checkout(input: CheckoutInput): Promise<CheckoutResult> {
-    this.assertValidFulfillment(input);
+    if (!input.deliveryAddress) {
+      throw new DeliveryAddressRequiredException();
+    }
 
     const cart = await this.cartRepository.findOne({
       where: { userId: input.userId, status: CartStatus.ACTIVE },
@@ -74,10 +69,7 @@ export class CheckoutService {
       (sum, item) => sum + item.unitPriceCents * item.quantity,
       0,
     );
-    const deliveryFeeCents =
-      input.fulfillmentType === FulfillmentType.DELIVERY
-        ? DELIVERY_FEE_CENTS
-        : 0;
+    const deliveryFeeCents = DELIVERY_FEE_CENTS;
 
     // T090 — revalida el cupón aplicado (T088) contra el subtotal actual: si
     // dejó de ser válido entre la previsualización y este momento (venció, se
@@ -115,8 +107,6 @@ export class CheckoutService {
         metadata: {
           cartId: cart.id,
           userId: input.userId,
-          fulfillmentType: input.fulfillmentType,
-          pickupLocationId: input.pickupLocationId ?? '',
           deliveryFormattedAddress:
             input.deliveryAddress?.formattedAddress ?? '',
           deliveryLatitude: input.deliveryAddress?.latitude?.toString() ?? '',
@@ -137,22 +127,6 @@ export class CheckoutService {
       throw new PaymentFailedException();
     }
     return { checkoutUrl: session.url };
-  }
-
-  private assertValidFulfillment(input: CheckoutInput): void {
-    if (input.fulfillmentType === FulfillmentType.PICKUP) {
-      if (!input.pickupLocationId || input.deliveryAddress) {
-        throw new InvalidFulfillmentException();
-      }
-      return;
-    }
-    // DELIVERY
-    if (input.pickupLocationId) {
-      throw new InvalidFulfillmentException();
-    }
-    if (!input.deliveryAddress) {
-      throw new DeliveryAddressRequiredException();
-    }
   }
 
   /**

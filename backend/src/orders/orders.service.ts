@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, In, Repository } from 'typeorm';
-import { Order, OrderStatus, FulfillmentType } from './entities/order.entity';
+import { Order, OrderStatus } from './entities/order.entity';
 import { OrderItem } from './entities/order-item.entity';
 import { Role } from '../common/enums/role.enum';
 import { OrderAccessDeniedException } from '../common/exceptions/domain-exceptions';
@@ -38,16 +38,17 @@ export interface OrderView {
   customerName: string;
   customerPhone: string | null;
   assignedDeliveryUserId: string | null;
+  assignedDeliveryUserName: string | null;
+  assignedDeliveryUserPhone: string | null;
   status: Order['status'];
-  fulfillmentType: Order['fulfillmentType'];
   deliveryFormattedAddress: string | null;
-  pickupLocationId: string | null;
-  pickupLocationName: string | null;
   deliveryFeeCents: number;
+  couponCode: string | null;
   discountCents: number;
   totalCents: number;
   currency: string;
   createdAt: Date;
+  updatedAt: Date;
   items: OrderItemView[];
 }
 
@@ -58,23 +59,16 @@ export interface OrderView {
 @Injectable()
 export class OrdersService {
   // Máquina de estados válida (data-model.md §Order, comentario de
-  // order.entity.ts): PREPARING se ramifica según fulfillmentType — la
-  // rama incorrecta (ej. DELIVERY→READY_FOR_PICKUP) queda bloqueada en
-  // isValidTransition() por chequeo de fulfillmentType, no acá.
+  // order.entity.ts).
   private static readonly ALLOWED_TRANSITIONS: Record<
     OrderStatus,
     OrderStatus[]
   > = {
     [OrderStatus.PENDING_PAYMENT]: [OrderStatus.PAID, OrderStatus.CANCELLED],
     [OrderStatus.PAID]: [OrderStatus.PREPARING],
-    [OrderStatus.PREPARING]: [
-      OrderStatus.OUT_FOR_DELIVERY,
-      OrderStatus.READY_FOR_PICKUP,
-    ],
+    [OrderStatus.PREPARING]: [OrderStatus.OUT_FOR_DELIVERY],
     [OrderStatus.OUT_FOR_DELIVERY]: [OrderStatus.DELIVERED],
-    [OrderStatus.READY_FOR_PICKUP]: [OrderStatus.PICKED_UP],
     [OrderStatus.DELIVERED]: [],
-    [OrderStatus.PICKED_UP]: [],
     [OrderStatus.CANCELLED]: [],
   };
 
@@ -91,7 +85,7 @@ export class OrdersService {
   async findAllForActor(actor: OrderActor): Promise<OrderView[]> {
     const orders = await this.orderRepository.find({
       where: this.scopeFilter(actor),
-      relations: { pickupLocation: true, user: true },
+      relations: { user: true, assignedDeliveryUser: true },
       order: { createdAt: 'DESC' },
     });
     if (orders.length === 0) return [];
@@ -115,7 +109,7 @@ export class OrdersService {
   async findOneForActor(id: string, actor: OrderActor): Promise<OrderView> {
     const order = await this.orderRepository.findOne({
       where: { id },
-      relations: { pickupLocation: true, user: true },
+      relations: { user: true, assignedDeliveryUser: true },
     });
     if (!order) {
       throw new NotFoundException('Pedido no encontrado.');
@@ -138,7 +132,7 @@ export class OrdersService {
   async assignDelivery(id: string, dto: AssignOrderDto): Promise<OrderView> {
     const order = await this.orderRepository.findOne({
       where: { id },
-      relations: { pickupLocation: true, user: true },
+      relations: { user: true, assignedDeliveryUser: true },
     });
     if (!order) {
       throw new NotFoundException('Pedido no encontrado.');
@@ -154,6 +148,7 @@ export class OrdersService {
     }
 
     order.assignedDeliveryUserId = dto.assignedDeliveryUserId;
+    order.assignedDeliveryUser = deliveryUser;
     await this.orderRepository.save(order);
 
     const items = await this.orderItemRepository.find({
@@ -166,10 +161,10 @@ export class OrdersService {
   /**
    * T079 — PATCH /orders/:id/status (FR-017, FR-018).
    * ADMIN: cualquier transición válida de la máquina de estados.
-   * DELIVERY: SOLO OUT_FOR_DELIVERY→DELIVERED, y SOLO en un pedido de tipo
-   * DELIVERY que tiene asignado — cualquier otro intento (no asignado, tipo
-   * PICKUP, transición distinta) → OrderAccessDeniedException, la misma que
-   * usa findOneForActor para no filtrar por qué exactamente fue rechazado.
+   * DELIVERY: SOLO OUT_FOR_DELIVERY→DELIVERED, y SOLO en un pedido que tiene
+   * asignado — cualquier otro intento (no asignado, transición distinta) →
+   * OrderAccessDeniedException, la misma que usa findOneForActor para no
+   * filtrar por qué exactamente fue rechazado.
    */
   async updateStatus(
     id: string,
@@ -178,7 +173,7 @@ export class OrdersService {
   ): Promise<OrderView> {
     const order = await this.orderRepository.findOne({
       where: { id },
-      relations: { pickupLocation: true, user: true },
+      relations: { user: true },
     });
     if (!order) {
       throw new NotFoundException('Pedido no encontrado.');
@@ -186,7 +181,6 @@ export class OrdersService {
 
     if (actor.role === Role.DELIVERY) {
       const isOwnDeliveryHandoff =
-        order.fulfillmentType === FulfillmentType.DELIVERY &&
         order.assignedDeliveryUserId === actor.userId &&
         order.status === OrderStatus.OUT_FOR_DELIVERY &&
         dto.status === OrderStatus.DELIVERED;
@@ -232,24 +226,9 @@ export class OrdersService {
   }
 
   private isValidTransition(order: Order, next: OrderStatus): boolean {
-    if (!OrdersService.ALLOWED_TRANSITIONS[order.status]?.includes(next)) {
-      return false;
-    }
-    // PREPARING se ramifica por fulfillmentType: un pedido PICKUP no puede
-    // pasar a OUT_FOR_DELIVERY, ni uno DELIVERY a READY_FOR_PICKUP.
-    if (
-      next === OrderStatus.OUT_FOR_DELIVERY &&
-      order.fulfillmentType !== FulfillmentType.DELIVERY
-    ) {
-      return false;
-    }
-    if (
-      next === OrderStatus.READY_FOR_PICKUP &&
-      order.fulfillmentType !== FulfillmentType.PICKUP
-    ) {
-      return false;
-    }
-    return true;
+    return (
+      OrdersService.ALLOWED_TRANSITIONS[order.status]?.includes(next) ?? false
+    );
   }
 
   private toView(order: Order, items: OrderItem[]): OrderView {
@@ -262,16 +241,17 @@ export class OrdersService {
       customerName: order.user?.name ?? '',
       customerPhone: order.user?.phone ?? null,
       assignedDeliveryUserId: order.assignedDeliveryUserId,
+      assignedDeliveryUserName: order.assignedDeliveryUser?.name ?? null,
+      assignedDeliveryUserPhone: order.assignedDeliveryUser?.phone ?? null,
       status: order.status,
-      fulfillmentType: order.fulfillmentType,
       deliveryFormattedAddress: order.deliveryFormattedAddress,
-      pickupLocationId: order.pickupLocationId,
-      pickupLocationName: order.pickupLocation?.name ?? null,
       deliveryFeeCents: order.deliveryFeeCents,
+      couponCode: order.couponCode,
       discountCents: order.discountCents,
       totalCents: order.totalCents,
       currency: order.currency,
       createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
       items: items.map((item) => ({
         id: item.id,
         productVariantId: item.productVariantId,

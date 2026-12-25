@@ -10,12 +10,12 @@ import {
   updateOrderStatus,
   type OrderView,
   type OrderStatus,
-  type FulfillmentType,
   type PublicUser,
 } from "@/lib/api-client";
 import { ORDER_STATUS_LABEL, getOrderStatusBadgeProps } from "@/lib/order-status";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -24,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeletonRows } from "@/components/ui/table-skeleton";
 
 // T080 — panel admin: asignación de repartidor + avance de estado de
 // pedidos (US5, FR-022/FR-023). Mismo patrón de auth client-side que
@@ -33,21 +34,16 @@ import {
 // ya devuelve todos los pedidos para ADMIN (contracts/api.md §Pedidos).
 // Transiciones de estado espejadas del backend (orders.service.ts) solo
 // para UX — el servidor es la autoridad y las vuelve a validar.
-function getNextStatuses(
-  status: OrderStatus,
-  fulfillmentType: FulfillmentType,
-): OrderStatus[] {
+function getNextStatuses(status: OrderStatus): OrderStatus[] {
   switch (status) {
     case "PENDING_PAYMENT":
       return ["PAID", "CANCELLED"];
     case "PAID":
       return ["PREPARING"];
     case "PREPARING":
-      return fulfillmentType === "DELIVERY" ? ["OUT_FOR_DELIVERY"] : ["READY_FOR_PICKUP"];
+      return ["OUT_FOR_DELIVERY"];
     case "OUT_FOR_DELIVERY":
       return ["DELIVERED"];
-    case "READY_FOR_PICKUP":
-      return ["PICKED_UP"];
     default:
       return [];
   }
@@ -140,7 +136,8 @@ export default function AdminOrdersPage() {
 
   async function handleStatusChange(order: OrderView) {
     if (!isAdmin || sessionStatus !== "authenticated") return;
-    const nextStatus = selectedNextStatus[order.id];
+    const nextStatus =
+      selectedNextStatus[order.id] ?? getNextStatuses(order.status)[0];
     if (!nextStatus) return;
     setStatusErrors((prev) => ({ ...prev, [order.id]: "" }));
     setUpdatingStatusId(order.id);
@@ -158,7 +155,7 @@ export default function AdminOrdersPage() {
   }
 
   if (sessionStatus === "loading") {
-    return <p className="text-sm text-muted-foreground">Cargando...</p>;
+    return <Skeleton className="h-9 w-40" />;
   }
 
   if (sessionStatus !== "authenticated") {
@@ -186,28 +183,25 @@ export default function AdminOrdersPage() {
 
   return (
     <div className="space-y-6">
-      {isLoading && <p className="text-sm text-muted-foreground">Cargando pedidos...</p>}
-
       {error && <p className="text-sm text-destructive">{error}</p>}
 
       {isEmpty && (
         <div
           data-testid="orders-empty"
-          className="rounded-lg border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
+          className="liquid-glass rounded-xl border border-dashed border-border/80 bg-card/45 p-10 text-center text-sm text-muted-foreground"
         >
           No hay pedidos registrados.
         </div>
       )}
 
-      {!isLoading && !error && !isEmpty && (
-        <div className="rounded-lg border border-border">
+      {!error && (isLoading || !isEmpty) && (
+        <div className="liquid-glass overflow-hidden rounded-xl border border-border/80 bg-card/45">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>Pedido</TableHead>
                 <TableHead>Cliente</TableHead>
                 <TableHead>Estado</TableHead>
-                <TableHead>Tipo</TableHead>
                 <TableHead>Total</TableHead>
                 <TableHead>Repartidor</TableHead>
                 <TableHead>Creado</TableHead>
@@ -215,8 +209,9 @@ export default function AdminOrdersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {isLoading ? <TableSkeletonRows cols={7} /> : null}
               {list.map((order) => {
-                const nextStatuses = getNextStatuses(order.status, order.fulfillmentType);
+                const nextStatuses = getNextStatuses(order.status);
                 const isTerminal = nextStatuses.length === 0;
                 const assignedCourier = couriers.find(
                   (u) => u.id === order.assignedDeliveryUserId,
@@ -238,63 +233,52 @@ export default function AdminOrdersPage() {
                         {ORDER_STATUS_LABEL[order.status]}
                       </Badge>
                     </TableCell>
-                    <TableCell className="align-top text-muted-foreground">
-                      {order.fulfillmentType === "DELIVERY" ? "Delivery" : "Retiro en tienda"}
-                    </TableCell>
                     <TableCell className="align-top font-mono text-foreground">
                       {formatMoney(order.totalCents, order.currency)}
                     </TableCell>
                     <TableCell className="align-top text-muted-foreground">
-                      {order.fulfillmentType === "DELIVERY" ? (
-                        assignedCourier ? (
-                          courierLabel(assignedCourier)
-                        ) : order.assignedDeliveryUserId ? (
-                          "Repartidor asignado"
-                        ) : (
-                          "Sin asignar"
-                        )
-                      ) : (
-                        <span className="text-xs text-muted-foreground/70">—</span>
-                      )}
+                      {assignedCourier
+                        ? courierLabel(assignedCourier)
+                        : order.assignedDeliveryUserId
+                          ? "Repartidor asignado"
+                          : "Sin asignar"}
                     </TableCell>
                     <TableCell className="align-top text-muted-foreground">
                       {formatDateTime(order.createdAt)}
                     </TableCell>
                     <TableCell className="align-top">
                       <div className="flex flex-col gap-3">
-                        {order.fulfillmentType === "DELIVERY" && (
-                          <div className="flex flex-wrap items-center gap-2">
-                            <select
-                              value={selectedCourier[order.id] ?? order.assignedDeliveryUserId ?? ""}
-                              onChange={(e) =>
-                                setSelectedCourier((prev) => ({
-                                  ...prev,
-                                  [order.id]: e.target.value,
-                                }))
-                              }
-                              className="h-8 rounded-md border border-input bg-transparent px-2 text-xs text-foreground"
-                            >
-                              <option value="">Seleccionar repartidor...</option>
-                              {couriers.map((courier) => (
-                                <option key={courier.id} value={courier.id}>
-                                  {courierLabel(courier)}
-                                </option>
-                              ))}
-                            </select>
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => handleAssign(order)}
-                              disabled={
-                                assigningId === order.id ||
-                                !selectedCourier[order.id] ||
-                                selectedCourier[order.id] === order.assignedDeliveryUserId
-                              }
-                            >
-                              Asignar
-                            </Button>
-                          </div>
-                        )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            value={selectedCourier[order.id] ?? order.assignedDeliveryUserId ?? ""}
+                            onChange={(e) =>
+                              setSelectedCourier((prev) => ({
+                                ...prev,
+                                [order.id]: e.target.value,
+                              }))
+                            }
+                            className="h-8 rounded-full border border-border bg-card/80 px-2 text-xs text-foreground"
+                          >
+                            <option value="">Seleccionar repartidor...</option>
+                            {couriers.map((courier) => (
+                              <option key={courier.id} value={courier.id}>
+                                {courierLabel(courier)}
+                              </option>
+                            ))}
+                          </select>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handleAssign(order)}
+                            disabled={
+                              assigningId === order.id ||
+                              !selectedCourier[order.id] ||
+                              selectedCourier[order.id] === order.assignedDeliveryUserId
+                            }
+                          >
+                            Asignar
+                          </Button>
+                        </div>
                         {assignErrors[order.id] && (
                           <p className="text-xs text-destructive">{assignErrors[order.id]}</p>
                         )}
@@ -309,7 +293,7 @@ export default function AdminOrdersPage() {
                                   [order.id]: e.target.value as OrderStatus,
                                 }))
                               }
-                              className="h-8 rounded-md border border-input bg-transparent px-2 text-xs text-foreground"
+                              className="h-8 rounded-full border border-border bg-card/80 px-2 text-xs text-foreground"
                             >
                               {nextStatuses.map((status) => (
                                 <option key={status} value={status}>

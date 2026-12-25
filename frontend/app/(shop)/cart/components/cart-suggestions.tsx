@@ -28,9 +28,9 @@ export function CartSuggestions({ actor }: { actor: CartActor }) {
   return (
     <section className="mt-10">
       <h2 className="text-xl font-semibold text-foreground">Te puede interesar</h2>
-      <ul className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
+      <ul className="mt-6 grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {products.map((product) => (
-          <li key={product.id}>
+          <li key={product.id} className="h-full">
             <ProductCard product={product} />
           </li>
         ))}
