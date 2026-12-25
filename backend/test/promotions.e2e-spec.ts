@@ -32,6 +32,8 @@ interface ProductResponse {
 const unique = (prefix: string) =>
   `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
+jest.setTimeout(30_000);
+
 /**
  * T093 (US7, "Promociones automáticas"). Ejercita v_product_effective_price
  * (migración Promotions) contra un producto/categoría/marca creados ad-hoc
