@@ -41,6 +41,7 @@ export function ProductCard({ product }: { product: Product }) {
             alt={product.name}
             fill
             sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw"
+            quality={65}
             className="object-cover transition-transform duration-300 ease-out motion-safe:group-hover:scale-[1.03]"
           />
         ) : (

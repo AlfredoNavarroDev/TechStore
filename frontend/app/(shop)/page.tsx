@@ -1,11 +1,17 @@
 import type { Metadata } from "next";
+import dynamic from "next/dynamic";
 import { getCategories, getProducts } from "@/lib/api-client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ProductCard } from "@/components/product-card";
 import { CategoryIconStrip } from "@/components/category-icon-strip";
 import { HeroBanner } from "@/components/hero-banner";
-import { ForYouSection } from "./components/for-you-section";
+
+// Recomendaciones personalizadas: client-side fetch, debajo del fold.
+// Se divide en su propio chunk para no sumar al bundle crítico del catálogo.
+const ForYouSection = dynamic(() =>
+  import("./components/for-you-section").then((mod) => mod.ForYouSection),
+);
 
 type CatalogSearchParams = Promise<{ category?: string; q?: string; page?: string }>;
 
