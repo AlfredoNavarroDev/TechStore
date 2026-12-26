@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 });
 
 const DEFAULT_DESCRIPTION =
-  "Tienda digital de productos tecnológicos en Perú. Precios en soles con IGV incluido, envío hoy en Lima Metropolitana y retiro gratis en tienda.";
+  "Tienda digital de productos tecnológicos en Perú. Precios en soles con IGV incluido, envío hoy en Lima Metropolitana.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

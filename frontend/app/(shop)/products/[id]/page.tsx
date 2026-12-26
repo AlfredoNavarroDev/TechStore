@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Truck, Store } from "lucide-react";
+import { ArrowLeft, Truck } from "lucide-react";
 import { getProduct, type ProductVariant } from "@/lib/api-client";
 import { getRelatedProducts } from "@/lib/recommendations-client";
 import { SITE_URL } from "@/lib/seo";
@@ -26,7 +26,7 @@ export async function generateMetadata({
 
   const description =
     product.description ??
-    `${product.name}${product.brand ? ` de ${product.brand}` : ""} — compra en TechStore con envío hoy en Lima y retiro gratis en tienda.`;
+    `${product.name}${product.brand ? ` de ${product.brand}` : ""} — compra en TechStore con envío hoy en Lima.`;
   const image = product.images[0]?.url;
 
   return {
@@ -203,16 +203,7 @@ export default async function ProductDetailPage({
                   Envío express hoy en Lima Metropolitana
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  Seguimiento en mapa en tiempo real con repartidor asignado.
-                </span>
-              </div>
-            </div>
-            <div className="flex items-start gap-3 border-t border-border/40 pt-3">
-              <Store className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-              <div className="flex flex-col">
-                <span className="text-sm font-medium text-foreground">Retiro gratis en tienda</span>
-                <span className="text-xs text-muted-foreground">
-                  Listo para recoger en 2 horas · Pago seguro con Stripe.
+                  Seguimiento en mapa en tiempo real con repartidor asignado · Pago seguro con Stripe.
                 </span>
               </div>
             </div>

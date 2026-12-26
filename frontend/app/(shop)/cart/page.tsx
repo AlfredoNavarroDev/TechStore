@@ -215,8 +215,8 @@ export default function CartPage() {
                   <span>Envío en Lima 24h</span>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Store className="h-[18px] w-[18px] text-on-primary-container" aria-hidden="true" />
-                  <span>Retiro gratis en tienda</span>
+                  <Lock className="h-[18px] w-[18px] text-on-primary-container" aria-hidden="true" />
+                  <span>Pago seguro con Stripe</span>
                 </div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <ShieldCheck className="h-[18px] w-[18px] text-on-primary-container" aria-hidden="true" />

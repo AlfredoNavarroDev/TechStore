@@ -24,7 +24,7 @@ export async function generateMetadata({
   if (categoryName) {
     return {
       title: categoryName,
-      description: `Compra ${categoryName.toLowerCase()} al mejor precio en TechStore. Precios en soles con IGV incluido, envío hoy en Lima y retiro gratis en tienda.`,
+      description: `Compra ${categoryName.toLowerCase()} al mejor precio en TechStore. Precios en soles con IGV incluido, envío hoy en Lima.`,
       alternates: { canonical: `/?category=${encodeURIComponent(category!)}` },
     };
   }
@@ -42,7 +42,7 @@ export async function generateMetadata({
   return {
     title: "Catálogo",
     description:
-      "Explora el catálogo completo de productos tecnológicos de TechStore: precios en soles con IGV incluido, envío hoy en Lima Metropolitana y retiro gratis en tienda.",
+      "Explora el catálogo completo de productos tecnológicos de TechStore: precios en soles con IGV incluido, envío hoy en Lima Metropolitana.",
     alternates: { canonical: "/" },
   };
 }
@@ -99,7 +99,7 @@ export default async function CatalogPage({
       <div id="catalogo" className="mt-10 scroll-mt-20 border-t border-border pt-6">
         <h2 className="text-2xl font-semibold text-foreground">Catálogo</h2>
         <p className="mt-1 text-sm text-foreground">
-          Precios en Soles peruanos (S/) con IGV incluido · Retiro en tienda y envío hoy.
+          Precios en Soles peruanos (S/) con IGV incluido · Envío hoy.
         </p>
 
         <div className="mt-6">
