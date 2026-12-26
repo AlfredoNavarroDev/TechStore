@@ -629,7 +629,160 @@ async function seed(qr: QueryRunner): Promise<void> {
     },
   ];
 
-  for (const p of products) {
+  // ---------------------------------------------------------------------
+  // Relleno de catálogo: bastantes productos extra por categoría, 4-6 fotos
+  // placeholder (picsum.photos, seed determinístico por slug) cada uno, para
+  // que el catálogo no se vea vacío. No los referencian pedidos/cupones —
+  // solo catálogo + variantes con precio/stock variado.
+  // ---------------------------------------------------------------------
+  const bulkCatalog: Record<
+    keyof typeof categories,
+    Array<{ brand: string; model: string; attrKey: string; attrValues: string[] }>
+  > = {
+    laptops: [
+      { brand: 'HP', model: 'Pavilion 15', attrKey: 'ram', attrValues: ['8GB', '16GB'] },
+      { brand: 'Asus', model: 'Vivobook 14', attrKey: 'ram', attrValues: ['8GB', '16GB'] },
+      { brand: 'Acer', model: 'Aspire 5', attrKey: 'ram', attrValues: ['8GB', '16GB'] },
+      { brand: 'MSI', model: 'Katana 15', attrKey: 'ram', attrValues: ['16GB', '32GB'] },
+      { brand: 'Microsoft', model: 'Surface Laptop 6', attrKey: 'ram', attrValues: ['8GB', '16GB'] },
+      { brand: 'Dell', model: 'Inspiron 15', attrKey: 'ram', attrValues: ['8GB', '16GB'] },
+      { brand: 'Samsung', model: 'Galaxy Book4', attrKey: 'ram', attrValues: ['8GB', '16GB'] },
+      { brand: 'Razer', model: 'Blade 14', attrKey: 'ram', attrValues: ['16GB', '32GB'] },
+      { brand: 'Lenovo', model: 'Legion 5', attrKey: 'ram', attrValues: ['16GB', '32GB'] },
+      { brand: 'Apple', model: 'MacBook Pro 14 M3', attrKey: 'ram', attrValues: ['16GB', '32GB'] },
+    ],
+    smartphones: [
+      { brand: 'Motorola', model: 'Edge 50', attrKey: 'almacenamiento', attrValues: ['128GB', '256GB'] },
+      { brand: 'OnePlus', model: '12R', attrKey: 'almacenamiento', attrValues: ['128GB', '256GB'] },
+      { brand: 'Google', model: 'Pixel 8', attrKey: 'almacenamiento', attrValues: ['128GB', '256GB'] },
+      { brand: 'Huawei', model: 'Nova 12', attrKey: 'almacenamiento', attrValues: ['128GB', '256GB'] },
+      { brand: 'Oppo', model: 'Reno 11', attrKey: 'almacenamiento', attrValues: ['128GB', '256GB'] },
+      { brand: 'Apple', model: 'iPhone 14', attrKey: 'almacenamiento', attrValues: ['128GB', '256GB'] },
+      { brand: 'Samsung', model: 'Galaxy A55', attrKey: 'almacenamiento', attrValues: ['128GB', '256GB'] },
+      { brand: 'Xiaomi', model: 'Poco X6', attrKey: 'almacenamiento', attrValues: ['128GB', '256GB'] },
+      { brand: 'Realme', model: '12 Pro', attrKey: 'almacenamiento', attrValues: ['128GB', '256GB'] },
+      { brand: 'Nothing', model: 'Phone 2a', attrKey: 'almacenamiento', attrValues: ['128GB', '256GB'] },
+    ],
+    perifericos: [
+      { brand: 'Logitech', model: 'MX Keys', attrKey: 'tipo', attrValues: ['Teclado'] },
+      { brand: 'HyperX', model: 'Alloy Origins', attrKey: 'tipo', attrValues: ['Teclado'] },
+      { brand: 'Corsair', model: 'K70 RGB', attrKey: 'tipo', attrValues: ['Teclado'] },
+      { brand: 'Razer', model: 'DeathAdder V3', attrKey: 'tipo', attrValues: ['Mouse'] },
+      { brand: 'SteelSeries', model: 'Rival 5', attrKey: 'tipo', attrValues: ['Mouse'] },
+      { brand: 'Logitech', model: 'G Pro X Superlight', attrKey: 'tipo', attrValues: ['Mouse'] },
+      { brand: 'Epomaker', model: 'TH80', attrKey: 'tipo', attrValues: ['Teclado'] },
+      { brand: 'Anker', model: 'PowerExpand', attrKey: 'tipo', attrValues: ['Hub USB-C'] },
+      { brand: 'Elgato', model: 'Stream Deck', attrKey: 'tipo', attrValues: ['Controlador'] },
+      { brand: 'Logitech', model: 'C920', attrKey: 'tipo', attrValues: ['Webcam'] },
+    ],
+    monitores: [
+      { brand: 'Dell', model: 'UltraSharp U2723QE', attrKey: 'resolucion', attrValues: ['4K'] },
+      { brand: 'ASUS', model: 'TUF Gaming VG27AQ', attrKey: 'resolucion', attrValues: ['QHD'] },
+      { brand: 'BenQ', model: 'PD2705U', attrKey: 'resolucion', attrValues: ['4K'] },
+      { brand: 'AOC', model: 'C24G2', attrKey: 'resolucion', attrValues: ['FHD'] },
+      { brand: 'ViewSonic', model: 'VX2480', attrKey: 'resolucion', attrValues: ['FHD'] },
+      { brand: 'MSI', model: 'Optix G271', attrKey: 'resolucion', attrValues: ['FHD'] },
+      { brand: 'Gigabyte', model: 'M27Q', attrKey: 'resolucion', attrValues: ['QHD'] },
+      { brand: 'LG', model: '34WN80C', attrKey: 'resolucion', attrValues: ['UWQHD'] },
+      { brand: 'Samsung', model: 'Smart Monitor M7', attrKey: 'resolucion', attrValues: ['4K'] },
+      { brand: 'Philips', model: 'Momentum 328', attrKey: 'resolucion', attrValues: ['4K'] },
+    ],
+    audio: [
+      { brand: 'Bose', model: 'QuietComfort Ultra', attrKey: 'color', attrValues: ['Negro', 'Blanco'] },
+      { brand: 'Apple', model: 'AirPods Pro 2', attrKey: 'color', attrValues: ['Blanco'] },
+      { brand: 'Sennheiser', model: 'Momentum 4', attrKey: 'color', attrValues: ['Negro'] },
+      { brand: 'JBL', model: 'Tune 760NC', attrKey: 'color', attrValues: ['Negro', 'Azul'] },
+      { brand: 'Anker Soundcore', model: 'Life Q35', attrKey: 'color', attrValues: ['Negro'] },
+      { brand: 'Marshall', model: 'Major V', attrKey: 'color', attrValues: ['Negro'] },
+      { brand: 'Logitech', model: 'Zone Vibe 100', attrKey: 'color', attrValues: ['Grafito'] },
+      { brand: 'Sony', model: 'SRS-XB13', attrKey: 'color', attrValues: ['Negro', 'Rojo'] },
+      { brand: 'Ultimate Ears', model: 'Boom 3', attrKey: 'color', attrValues: ['Negro'] },
+      { brand: 'Bang & Olufsen', model: 'Beoplay EX', attrKey: 'color', attrValues: ['Negro'] },
+    ],
+    componentes: [
+      { brand: 'NVIDIA', model: 'RTX 4070 Super', attrKey: 'tipo', attrValues: ['GPU'] },
+      { brand: 'AMD', model: 'Ryzen 7 7800X3D', attrKey: 'tipo', attrValues: ['CPU'] },
+      { brand: 'Intel', model: 'Core i7-14700K', attrKey: 'tipo', attrValues: ['CPU'] },
+      { brand: 'ASUS', model: 'ROG Strix B650', attrKey: 'tipo', attrValues: ['Motherboard'] },
+      { brand: 'Corsair', model: 'RM850x', attrKey: 'tipo', attrValues: ['Fuente de poder'] },
+      { brand: 'NZXT', model: 'Kraken 280', attrKey: 'tipo', attrValues: ['Refrigeración líquida'] },
+      { brand: 'G.Skill', model: 'Trident Z5', attrKey: 'tipo', attrValues: ['RAM'] },
+      { brand: 'Western Digital', model: 'Black SN850X', attrKey: 'tipo', attrValues: ['SSD NVMe'] },
+      { brand: 'Gigabyte', model: 'AORUS Elite', attrKey: 'tipo', attrValues: ['Motherboard'] },
+      { brand: 'be quiet!', model: 'Dark Base 701', attrKey: 'tipo', attrValues: ['Gabinete'] },
+    ],
+    gaming: [
+      { brand: 'Secretlab', model: 'Titan Evo', attrKey: 'color', attrValues: ['Negro', 'Gris'] },
+      { brand: 'Logitech', model: 'G29', attrKey: 'color', attrValues: ['Negro'] },
+      { brand: 'Microsoft', model: 'Xbox Wireless Controller', attrKey: 'color', attrValues: ['Negro', 'Blanco'] },
+      { brand: 'Nintendo', model: 'Switch Pro Controller', attrKey: 'color', attrValues: ['Negro'] },
+      { brand: 'HyperX', model: 'ChargePlay Duo', attrKey: 'color', attrValues: ['Negro'] },
+      { brand: 'Razer', model: 'Kishi V2', attrKey: 'color', attrValues: ['Negro'] },
+      { brand: 'Corsair', model: 'Scimitar RGB', attrKey: 'color', attrValues: ['Negro'] },
+      { brand: 'Elgato', model: 'Facecam', attrKey: 'color', attrValues: ['Negro'] },
+      { brand: '8BitDo', model: 'Ultimate Controller', attrKey: 'color', attrValues: ['Negro'] },
+      { brand: 'Thrustmaster', model: 'T248', attrKey: 'color', attrValues: ['Negro'] },
+    ],
+    almacenamiento: [
+      { brand: 'Kingston', model: 'NV2', attrKey: 'capacidad', attrValues: ['500GB', '1TB'] },
+      { brand: 'Crucial', model: 'MX500', attrKey: 'capacidad', attrValues: ['500GB', '1TB'] },
+      { brand: 'Western Digital', model: 'My Passport', attrKey: 'capacidad', attrValues: ['1TB', '2TB'] },
+      { brand: 'Samsung', model: 'T7 Shield', attrKey: 'capacidad', attrValues: ['1TB', '2TB'] },
+      { brand: 'Seagate', model: 'Barracuda', attrKey: 'capacidad', attrValues: ['1TB', '2TB'] },
+      { brand: 'SanDisk', model: 'Extreme Pro', attrKey: 'capacidad', attrValues: ['1TB'] },
+      { brand: 'PNY', model: 'CS3030', attrKey: 'capacidad', attrValues: ['500GB', '1TB'] },
+      { brand: 'Toshiba', model: 'Canvio Basics', attrKey: 'capacidad', attrValues: ['1TB', '2TB'] },
+      { brand: 'Lexar', model: 'NM790', attrKey: 'capacidad', attrValues: ['1TB', '2TB'] },
+      { brand: 'ADATA', model: 'Legend 850', attrKey: 'capacidad', attrValues: ['1TB', '2TB'] },
+    ],
+  };
+
+  const slugify = (s: string) =>
+    s
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+
+  const randomInt = (min: number, max: number) =>
+    Math.floor(Math.random() * (max - min + 1)) + min;
+
+  const bulkProducts: ProductSpec[] = [];
+  for (const [categoryKey, entries] of Object.entries(bulkCatalog) as Array<
+    [keyof typeof categories, (typeof bulkCatalog)[keyof typeof bulkCatalog]]
+  >) {
+    const category = categories[categoryKey];
+    entries.forEach((entry, idx) => {
+      const name = `${entry.brand} ${entry.model}`;
+      const slug = `${slugify(name)}-${categoryKey}-${idx}`;
+      const imageCount = randomInt(4, 6); // énfasis en varias fotos por producto
+      const images = Array.from(
+        { length: imageCount },
+        (_, i) => `https://picsum.photos/seed/${slug}-${i}/800/600`,
+      );
+      const basePriceCents = randomInt(8000, 350000);
+
+      bulkProducts.push({
+        id: randomUUID(),
+        name,
+        description: `${name} — producto de catálogo (${category.name}).`,
+        brand: entry.brand,
+        categoryId: category.id,
+        images,
+        variants: entry.attrValues.map((val) => ({
+          id: randomUUID(),
+          attributes: { [entry.attrKey]: val },
+          priceCents: basePriceCents + randomInt(-2000, 5000),
+          stockQuantity: randomInt(0, 60),
+        })),
+      });
+    });
+  }
+
+  const allProducts = [...products, ...bulkProducts];
+
+  for (const p of allProducts) {
     await qr.query(
       `INSERT INTO product (id, name, description, brand, category_id) VALUES ($1,$2,$3,$4,$5)`,
       [p.id, p.name, p.description, p.brand, p.categoryId],
