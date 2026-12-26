@@ -1,18 +1,133 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Truck, Store } from "lucide-react";
-import { getProduct } from "@/lib/api-client";
+import { getProduct, type ProductVariant } from "@/lib/api-client";
 import { getRelatedProducts } from "@/lib/recommendations-client";
+import { SITE_URL } from "@/lib/seo";
 import { ImageGallery } from "./components/image-gallery";
 import { VariantSelector } from "./components/variant-selector";
 import { RelatedProducts } from "./components/related-products";
 import { RecordView } from "./components/record-view";
 
+type ProductParams = Promise<{ id: string }>;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: ProductParams;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const product = await getProduct(id);
+
+  if (!product) {
+    return { title: "Producto no encontrado" };
+  }
+
+  const description =
+    product.description ??
+    `${product.name}${product.brand ? ` de ${product.brand}` : ""} — compra en TechStore con envío hoy en Lima y retiro gratis en tienda.`;
+  const image = product.images[0]?.url;
+
+  return {
+    title: product.name,
+    description,
+    alternates: { canonical: `/products/${id}` },
+    openGraph: {
+      type: "website",
+      title: product.name,
+      description,
+      url: `/products/${id}`,
+      images: image ? [{ url: image, alt: product.name }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: product.name,
+      description,
+      images: image ? [image] : undefined,
+    },
+  };
+}
+
+function effectivePrice(variant: ProductVariant): number {
+  return variant.effectivePriceCents ?? variant.priceCents;
+}
+
+function productJsonLd(
+  product: NonNullable<Awaited<ReturnType<typeof getProduct>>>,
+  id: string,
+) {
+  const url = `${SITE_URL}/products/${id}`;
+  const prices = product.variants.map(effectivePrice);
+  const inStock = product.variants.some(
+    (variant) => (variant.effectiveStock ?? variant.stockQuantity) > 0,
+  );
+  const availability = inStock
+    ? "https://schema.org/InStock"
+    : "https://schema.org/OutOfStock";
+
+  const offers =
+    prices.length === 0
+      ? undefined
+      : prices.length > 1
+        ? {
+            "@type": "AggregateOffer",
+            priceCurrency: "PEN",
+            lowPrice: (Math.min(...prices) / 100).toFixed(2),
+            highPrice: (Math.max(...prices) / 100).toFixed(2),
+            offerCount: prices.length,
+            availability,
+            url,
+          }
+        : {
+            "@type": "Offer",
+            priceCurrency: "PEN",
+            price: (prices[0] / 100).toFixed(2),
+            availability,
+            url,
+          };
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name: product.name,
+    description: product.description ?? undefined,
+    brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
+    image: product.images.map((image) => image.url),
+    offers,
+  };
+}
+
+function breadcrumbJsonLd(
+  product: NonNullable<Awaited<ReturnType<typeof getProduct>>>,
+  id: string,
+) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Catálogo", item: SITE_URL },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: product.category.name,
+        item: `${SITE_URL}/?category=${encodeURIComponent(product.category.slug)}`,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: product.name,
+        item: `${SITE_URL}/products/${id}`,
+      },
+    ],
+  };
+}
+
 // T037 — detalle de producto: galería + selector de variantes (precio/stock).
 export default async function ProductDetailPage({
   params,
 }: {
-  params: Promise<{ id: string }>;
+  params: ProductParams;
 }) {
   const { id } = await params;
   const product = await getProduct(id);
@@ -22,9 +137,30 @@ export default async function ProductDetailPage({
   }
 
   const related = await getRelatedProducts(id);
+  const lowestPriceCents = product.variants.length
+    ? Math.min(...product.variants.map(effectivePrice))
+    : undefined;
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-10 px-6 py-10">
+      {lowestPriceCents !== undefined && (
+        <>
+          <meta property="og:price:amount" content={(lowestPriceCents / 100).toFixed(2)} />
+          <meta property="og:price:currency" content="PEN" />
+        </>
+      )}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(productJsonLd(product, id)).replace(/</g, "\\u003c"),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(breadcrumbJsonLd(product, id)).replace(/</g, "\\u003c"),
+        }}
+      />
       <RecordView productId={id} />
 
       <nav aria-label="Ruta de navegación" className="flex items-center gap-2 text-sm text-muted-foreground">

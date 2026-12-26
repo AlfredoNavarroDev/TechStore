@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getCategories, getProducts } from "@/lib/api-client";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -6,12 +7,51 @@ import { CategoryIconStrip } from "@/components/category-icon-strip";
 import { HeroBanner } from "@/components/hero-banner";
 import { ForYouSection } from "./components/for-you-section";
 
+type CatalogSearchParams = Promise<{ category?: string; q?: string; page?: string }>;
+
 // T036 — catálogo público: filtro por categoría + búsqueda por texto (FR-002/003).
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: CatalogSearchParams;
+}): Promise<Metadata> {
+  const { category, q } = await searchParams;
+
+  const categoryName = category
+    ? (await getCategories()).find((cat) => cat.slug === category)?.name
+    : undefined;
+
+  if (categoryName) {
+    return {
+      title: categoryName,
+      description: `Compra ${categoryName.toLowerCase()} al mejor precio en TechStore. Precios en soles con IGV incluido, envío hoy en Lima y retiro gratis en tienda.`,
+      alternates: { canonical: `/?category=${encodeURIComponent(category!)}` },
+    };
+  }
+
+  if (q) {
+    return {
+      title: `Resultados para "${q}"`,
+      description: `Productos tecnológicos que coinciden con "${q}" en el catálogo de TechStore.`,
+      // Resultados de búsqueda interna: no indexar (duplican/fragmentan el catálogo),
+      // pero sí seguir los links a producto/categoría.
+      robots: { index: false, follow: true },
+    };
+  }
+
+  return {
+    title: "Catálogo",
+    description:
+      "Explora el catálogo completo de productos tecnológicos de TechStore: precios en soles con IGV incluido, envío hoy en Lima Metropolitana y retiro gratis en tienda.",
+    alternates: { canonical: "/" },
+  };
+}
+
 // Server Component: searchParams es una Promise en Next.js 16 (App Router).
 export default async function CatalogPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; q?: string; page?: string }>;
+  searchParams: CatalogSearchParams;
 }) {
   const { category, q, page } = await searchParams;
 
